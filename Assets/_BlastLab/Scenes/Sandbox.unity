@@ -704,8 +704,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 2
+  m_Color: {r: 1, g: 0.95, b: 0.86, a: 1}
+  m_Intensity: 1.6
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -714,7 +714,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 1
+    m_Strength: 0.85
     m_Bias: 0.05
     m_NormalBias: 0.4
     m_NearPlane: 0.2
@@ -767,7 +767,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 410087039}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.40821788, y: -0.23456968, z: 0.10938163, w: 0.8754261}
+  m_LocalRotation: {x: 0.34178162, y: -0.28073305, z: 0.10776333, w: 0.8903715}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -1598,6 +1598,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 946a6a46c77158341b326d5d98cd90b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.DebrisPool
+  chunkMeshes:
+  - {fileID: 4300000, guid: 87340ae022b0425489d7cbc4739ea323, type: 2}
+  - {fileID: 4300000, guid: 3595cbad0eb6b204681fb8a78aead24a, type: 2}
+  - {fileID: 4300000, guid: 37e4bf315baf54345a08b1771bc8681d, type: 2}
+  - {fileID: 4300000, guid: 38a9a14d3b6e68b48b99cded93136794, type: 2}
+  - {fileID: 4300000, guid: dc87b1e048d9ec445803c2c3166ba000, type: 2}
+  - {fileID: 4300000, guid: 3c4b0a3d47bb7434a9a5d8979c04fc8d, type: 2}
 --- !u!4 &1115331545
 Transform:
   m_ObjectHideFlags: 0

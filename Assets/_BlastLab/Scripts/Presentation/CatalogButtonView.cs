@@ -29,9 +29,13 @@ namespace BlastLab.Presentation
             }
             else
             {
-                // No icon yet: show the object's palette colour.
+                // No icon yet: show the object's material (texture if it has one, otherwise its colour).
                 var renderer = config.Prefab != null ? config.Prefab.GetComponentInChildren<Renderer>() : null;
-                swatch.color = renderer != null && renderer.sharedMaterial != null ? renderer.sharedMaterial.color : Color.gray;
+                var material = renderer != null ? renderer.sharedMaterial : null;
+                var texture = material != null ? material.mainTexture as Texture2D : null;
+                if (texture != null)
+                    swatch.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                swatch.color = material != null ? material.color : Color.gray;
             }
 
             var id = Id;

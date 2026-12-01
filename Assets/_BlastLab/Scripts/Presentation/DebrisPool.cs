@@ -4,17 +4,22 @@ using UnityEngine;
 namespace BlastLab.Presentation
 {
     /// <summary>
-    /// Fixed set of debris chunks (small cubes with physics), created once at scene start.
+    /// Fixed set of debris chunks (small pieces with physics, irregular shapes when chunk meshes are set),
+    /// created once at scene start.
     /// Chunks are handed out in a ring: when all are busy, the oldest one is reused, so breaking blocks never
     /// creates objects or garbage. Each chunk lives for a while, shrinks away, and goes back to the pool.
     /// </summary>
     public sealed class DebrisPool : MonoBehaviour
     {
+        [Tooltip("Irregular chunk shapes; each spawned chunk picks one at random. Empty = plain cubes.")]
+        [SerializeField] private Mesh[] chunkMeshes;
+
         private DestructionSettings settings;
         private GameObject[] objects;
         private Transform[] transforms;
         private Rigidbody[] bodies;
         private MeshRenderer[] renderers;
+        private MeshFilter[] filters;
         private float[] spawnTimes;
         private float[] sizes;
         private int next;
@@ -34,6 +39,7 @@ namespace BlastLab.Presentation
             transforms = new Transform[capacity];
             bodies = new Rigidbody[capacity];
             renderers = new MeshRenderer[capacity];
+            filters = new MeshFilter[capacity];
             spawnTimes = new float[capacity];
             sizes = new float[capacity];
 
@@ -49,6 +55,7 @@ namespace BlastLab.Presentation
                 transforms[i] = chunk.transform;
                 bodies[i] = body;
                 renderers[i] = chunk.GetComponent<MeshRenderer>();
+                filters[i] = chunk.GetComponent<MeshFilter>();
                 chunk.SetActive(false);
             }
         }
@@ -67,6 +74,8 @@ namespace BlastLab.Presentation
             transforms[i].SetPositionAndRotation(position, rotation);
             transforms[i].localScale = Vector3.one * size;
             renderers[i].sharedMaterial = material;
+            if (chunkMeshes != null && chunkMeshes.Length > 0)
+                filters[i].sharedMesh = chunkMeshes[Random.Range(0, chunkMeshes.Length)];
             sizes[i] = size;
             spawnTimes[i] = Time.time;
             objects[i].SetActive(true);

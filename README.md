@@ -63,3 +63,8 @@ CLI: `Unity.exe -batchmode -nographics -projectPath <path> -runTests -testPlatfo
 
 ## Збірка Android
 File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application ID: `com.blastlab.sandbox`, орієнтація — лише landscape, IL2CPP/ARM64. Збірка потребує JDK/SDK/NDK з Unity Hub (Android Build Support).
+
+## Графіка
+- Реалістичний стиль: PBR-матеріали URP Lit з CC0-текстурами ambientCG (1K, ASTC 6×6 на Android). Джерела й ліцензія — `Assets/_BlastLab/Art/Textures/CREDITS.md`.
+- Матеріали — `Art/Materials/Palette` (за рівнем міцності) і `Art/Materials/Floor.mat`; меші блоків і уламків — `Art/Meshes`.
+- Пост-обробка — `Settings/SampleSceneProfile.asset` (ACES, bloom, віньєтка, корекція кольору).
