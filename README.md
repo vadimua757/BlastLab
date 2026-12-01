@@ -32,6 +32,15 @@ Assets/_BlastLab/
 ## Запуск
 Відкрити папку проєкту в Unity Hub → сцена `Assets/_BlastLab/Scenes/MainMenu.unity`.
 
+## Керування камерою (Sandbox)
+| Дія | Телефон | Editor (миша) |
+|---|---|---|
+| Обертати | 1 палець | ліва кнопка |
+| Переміщати | 2 пальці | права або середня кнопка |
+| Масштаб | щипок | колесо |
+
+Межі, швидкості та інерція налаштовуються в `Assets/_BlastLab/ScriptableObjects/CameraSettings.asset`.
+
 ## Прогрес
 Див. `AGENTS.md` (правила роботи) і git log.
 
