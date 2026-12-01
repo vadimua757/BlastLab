@@ -14,7 +14,7 @@ namespace BlastLab.Tests.PlayMode
     public class BlastPlayModeTests
     {
         private static readonly ObjectId Cube = new ObjectId("block_cube");
-        private static readonly ObjectId Orb = new ObjectId("charge_orb");
+        private static readonly ObjectId Orb = new ObjectId("charge_gas_canister");
 
         private SandboxBuilder builder;
 

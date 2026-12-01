@@ -29,7 +29,7 @@ namespace BlastLab.Tests.PlayMode
             var pool = Object.FindAnyObjectByType<DebrisPool>();
             var effects = Object.FindAnyObjectByType<BlastEffectsView>();
 
-            builder.Place(new ObjectId("charge_orb"), new GridVector(0, 0, 0), GridRotation.Deg0);
+            builder.Place(new ObjectId("charge_gas_canister"), new GridVector(0, 0, 0), GridRotation.Deg0);
             var orbId = builder.Layout.Objects[0].InstanceId;
             builder.Place(new ObjectId("block_cube"), new GridVector(1, 0, 0), GridRotation.Deg0);
             var cubeId = builder.Layout.Objects[1].InstanceId;

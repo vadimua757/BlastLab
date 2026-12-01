@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: block_brick
   m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SandboxObjectConfig
   id: block_brick
-  displayName: Brick
+  displayName: Wooden Crate
   category: 0
   durability: 3
   sizeInCells: {x: 2, y: 1, z: 1}
   prefab: {fileID: 1096241454453041300, guid: b1da248c759c6af4a9bfda5806c40c78, type: 3}
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: c7b4acb576a2429468f887528c0db4a9, type: 3}
+  chargePowerLevel: 3

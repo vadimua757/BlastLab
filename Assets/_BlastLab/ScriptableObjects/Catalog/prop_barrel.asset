@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: prop_barrel
   m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SandboxObjectConfig
   id: prop_barrel
-  displayName: Barrel
+  displayName: Metal Drum
   category: 1
   durability: 1
-  sizeInCells: {x: 2, y: 2, z: 2}
+  sizeInCells: {x: 1, y: 2, z: 1}
   prefab: {fileID: 5597782560787027998, guid: 149929337866ffc4c944eb89a827c446, type: 3}
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: aa67aed92f739ec4eb86155f2dd30b50, type: 3}
+  chargePowerLevel: 3

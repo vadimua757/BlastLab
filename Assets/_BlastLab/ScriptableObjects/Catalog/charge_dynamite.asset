@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c13f9eab5206b694b8d6261c777627eb, type: 3}
+  m_Name: charge_dynamite
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SandboxObjectConfig
+  id: charge_dynamite
+  displayName: Dynamite
+  category: 2
+  durability: 1
+  sizeInCells: {x: 1, y: 1, z: 1}
+  prefab: {fileID: 4144935693798833170, guid: bc4d0fb68b244a64da30447c3fff045a, type: 3}
+  icon: {fileID: 21300000, guid: 092e81f9258eb3c4e99f5cdaac9437f0, type: 3}
+  chargePowerLevel: 1

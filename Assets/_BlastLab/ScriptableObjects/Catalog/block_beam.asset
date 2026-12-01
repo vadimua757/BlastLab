@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: block_beam
   m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SandboxObjectConfig
   id: block_beam
-  displayName: Beam
+  displayName: Timber Beam
   category: 0
   durability: 3
   sizeInCells: {x: 6, y: 1, z: 1}
   prefab: {fileID: 6866810629469510285, guid: b3c2f6fe97a37ec469b48315531e5f36, type: 3}
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: ad1bf3ed2002a7a478825c4299b514a1, type: 3}
+  chargePowerLevel: 3

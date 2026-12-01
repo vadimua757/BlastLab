@@ -27,7 +27,7 @@ namespace BlastLab.Tests.PlayMode
             Assert.IsNotNull(effects, "BlastEffectsView not found.");
 
             // Eight orbs far apart (no chain reactions), more than the effect budget.
-            var orb = new ObjectId("charge_orb");
+            var orb = new ObjectId("charge_gas_canister");
             var ids = new int[8];
             for (var i = 0; i < ids.Length; i++)
             {

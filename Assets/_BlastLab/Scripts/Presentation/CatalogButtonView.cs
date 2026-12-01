@@ -20,7 +20,10 @@ namespace BlastLab.Presentation
         public void Bind(SandboxObjectConfig config, Action<ObjectId> onClick)
         {
             Id = new ObjectId(config.Id);
-            label.text = config.DisplayName;
+            // Orbs look alike as icons, so their label also shows the abstract power level.
+            label.text = config.Category == ObjectCategory.Charge
+                ? $"{config.DisplayName} · Lv {config.ChargePowerLevel}"
+                : config.DisplayName;
 
             if (config.Icon != null)
             {

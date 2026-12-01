@@ -47,10 +47,26 @@ Assets/_BlastLab/
 - Кнопки праворуч: **Rotate** (наступний об'єкт або виділений блок на 90°), **Delete**, **Undo** / **Redo**, **Launch** / **Build** (у режимі Launch редагування заблоковане).
 - Сітка й ліміти — `ScriptableObjects/PlacementSettings.asset`, каталог — `ScriptableObjects/Catalog/ObjectCatalog.asset`.
 
+**Каталог** (розмір у клітинках по 0,5 м; міцність — абстрактний рівень 1–5):
+
+| Предмет | id | Розмір | Міцність | Модель |
+|---|---|---|---|---|
+| Wooden Barrel | block_cube | 2×2×2 | 2 Light | Poly Haven `wine_barrel_01` |
+| Wooden Crate | block_brick | 2×1×1 | 3 Medium | Poly Haven `wooden_crate_02` |
+| Timber Beam | block_beam | 6×1×1 | 3 Medium | процедурна, текстура Wood092 |
+| Pallet Stack | block_plank | 4×1×2 | 1 Fragile | процедурна (3 піддони) |
+| Concrete Column | block_pillar | 1×4×1 | 4 Sturdy | процедурна, Concrete034 |
+| Cement Bags | block_slab | 4×1×4 | 2 Light | піддон + 24 мішки Poly Haven `cement_bag` |
+| Steel Safe | block_heavy | 2×2×2 | 5 Reinforced | процедурна |
+| Metal Drum (проп) | prop_barrel | 1×2×1 | 1 Fragile | Poly Haven `Barrel_01` |
+| Cardboard Box (проп) | prop_cardboard_box | 1×1×1 | 1 Fragile | Poly Haven `cardboard_box_01` |
+| Dynamite … Explosive Barrel | charge_* | див. нижче | — | процедурні; Explosive Barrel — Poly Haven `Barrel_01` (explosive) |
+
 ## Руйнування (режим Launch)
 - Блоки стоять нерухомо, доки їх не зачепить удар або вони не втратять опору; тоді фізика отримує їх і всі дотичні блоки.
 - Кожен блок має абстрактну ігрову «цілісність» за рівнем міцності 1–5; на нулі розпадається на уламки з пулу.
-- **Blast Orb:** тап по заряду в режимі Launch підриває його. Ефект — абстрактний ігровий: рівень сили 1–5 (у конфігу об'єкта), досяжність в ігрових одиницях, шкода цілісності й поштовх зі спадом за кривою. Заряди в досяжності іншого спрацьовують із затримкою (ланцюгова реакція). Налаштування — `ScriptableObjects/BlastSettings.asset`.
+- **Заряди:** тап по заряду в режимі Launch підриває його. У каталозі п'ять зарядів, знайомих з ігор (вигляд і назва — лише візуальні): **Dynamite** (Lv 1), **Dynamite Bundle** (Lv 2), **Gas Canister** (Lv 3), **TNT Crate** (Lv 4), **Explosive Barrel** (Lv 5). Сила — абстрактний ігровий рівень 1–5 з `ScriptableObjects/BlastSettings.asset` (досяжність в ігрових одиницях, шкода цілісності й поштовх зі спадом за кривою), не реальні характеристики речовин. Заряди в досяжності іншого спрацьовують із затримкою (ланцюгова реакція).
+- Іконки каталогу — `Art/Icons`, відрендерені з префабів.
 - **Лише в Editor і development-збірці:** тап по блоку в режимі Launch ламає його напряму (для тестування).
 - Повернення в **Build** відновлює всі об'єкти з layout і прибирає уламки.
 - У режимі Launch замість інструментів будівництва: **Reset** — той самий запуск ще раз (усе стає як було розставлено, без виходу в Build), **Slow** — сповільнення 0,25× (крок фізики теж зменшується, тож рух плавний), **Pause** — пауза (камеру можна крутити). Повернення в Build або вихід з Sandbox завжди повертає нормальну швидкість.

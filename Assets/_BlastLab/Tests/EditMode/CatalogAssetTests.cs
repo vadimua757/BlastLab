@@ -29,6 +29,26 @@ namespace BlastLab.Tests
         }
 
         [Test]
+        public void EveryEntry_HasAnIcon()
+        {
+            foreach (var config in LoadCatalog().Objects)
+                Assert.IsNotNull(config.Icon, $"{config.Id}: icon is missing.");
+        }
+
+        [Test]
+        public void Charges_OfferDifferentPowerLevels_WithinRange()
+        {
+            var levels = LoadCatalog().Objects
+                .Where(c => c.Category == ObjectCategory.Charge)
+                .Select(c => c.ChargePowerLevel)
+                .ToList();
+
+            Assert.GreaterOrEqual(levels.Count, 3, "Expected several charge variants.");
+            Assert.AreEqual(levels.Count, levels.Distinct().Count(), "Each charge variant has its own power level.");
+            Assert.IsTrue(levels.All(l => l >= 1 && l <= 5), "Power levels are 1-5.");
+        }
+
+        [Test]
         public void EveryEntry_HasPrefabWithCollider_MatchingItsSize()
         {
             var cellSize = AssetDatabase.LoadAssetAtPath<PlacementSettings>(PlacementPath).CellSize;

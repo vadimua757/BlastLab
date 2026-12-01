@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: block_heavy
   m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SandboxObjectConfig
   id: block_heavy
-  displayName: Heavy Block
+  displayName: Steel Safe
   category: 0
   durability: 5
   sizeInCells: {x: 2, y: 2, z: 2}
   prefab: {fileID: 6176464562347541443, guid: 160b657b40681274f9f1c028cc82d201, type: 3}
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6c14bfdf492df9144ab6a45bc8682b67, type: 3}
+  chargePowerLevel: 3
