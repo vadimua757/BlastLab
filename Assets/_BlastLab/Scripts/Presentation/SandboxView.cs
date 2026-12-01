@@ -1,13 +1,17 @@
+using System;
 using System.Collections.Generic;
 using BlastLab.Application;
 using BlastLab.Domain;
+using BlastLab.Simulation;
 using UnityEngine;
 
 namespace BlastLab.Presentation
 {
     /// <summary>
     /// Keeps scene objects in sync with the layout: spawns, moves and removes them when <see cref="SandboxBuilder"/>
-    /// reports a change. Never changes the layout itself.
+    /// reports a change. Blocks and props get a <see cref="DestructibleBlock"/>. Entering launch arms them;
+    /// returning to build puts every object back where the layout says and clears the debris.
+    /// Never changes the layout itself.
     /// </summary>
     public sealed class SandboxView : MonoBehaviour
     {
@@ -15,22 +19,34 @@ namespace BlastLab.Presentation
         [SerializeField] private Transform objectsRoot;
 
         private readonly Dictionary<int, PlacedObjectView> views = new Dictionary<int, PlacedObjectView>();
+        private readonly Dictionary<int, DestructibleBlock> blocks = new Dictionary<int, DestructibleBlock>();
         private SandboxBuilder builder;
         private ObjectCatalogConfig catalog;
         private float cellSize;
+        private DestructionSettings destructionSettings;
+        private IntegrityTable integrityTable;
+        private DebrisPool debrisPool;
+
+        /// <summary>Raised when a block breaks during launch, with its layout instance id.</summary>
+        public event Action<int> BlockBroken;
 
         public int SpawnedCount => views.Count;
 
-        public void Initialize(SandboxBuilder sandboxBuilder, ObjectCatalogConfig catalogConfig, float gridCellSize)
+        public void Initialize(SandboxBuilder sandboxBuilder, ObjectCatalogConfig catalogConfig, float gridCellSize,
+            DestructionSettings settings, DebrisPool pool)
         {
             builder = sandboxBuilder;
             catalog = catalogConfig;
             cellSize = gridCellSize;
+            destructionSettings = settings;
+            integrityTable = settings.CreateIntegrityTable();
+            debrisPool = pool;
             if (objectsRoot == null) objectsRoot = transform;
 
             builder.ObjectAdded += Spawn;
             builder.ObjectMoved += Move;
             builder.ObjectRemoved += Despawn;
+            builder.ModeChanged += OnModeChanged;
 
             foreach (var placed in builder.Layout.Objects) Spawn(placed);
         }
@@ -41,9 +57,12 @@ namespace BlastLab.Presentation
             builder.ObjectAdded -= Spawn;
             builder.ObjectMoved -= Move;
             builder.ObjectRemoved -= Despawn;
+            builder.ModeChanged -= OnModeChanged;
         }
 
         public bool TryGetView(int instanceId, out PlacedObjectView view) => views.TryGetValue(instanceId, out view);
+
+        public bool TryGetBlock(int instanceId, out DestructibleBlock block) => blocks.TryGetValue(instanceId, out block);
 
         /// <summary>World pose for an object of <paramref name="spec"/> at a grid position (pivot = bottom centre).</summary>
         public static void ComputePose(ObjectSpec spec, GridVector cell, GridRotation rotation, float cellSize,
@@ -66,7 +85,37 @@ namespace BlastLab.Presentation
             var view = instance.AddComponent<PlacedObjectView>();
             view.Bind(placed.InstanceId);
             views[placed.InstanceId] = view;
+
+            // Charges get their own behaviour in TASK 007; everything else can break.
+            if (builder.Catalog.TryGet(placed.ObjectId, out var spec) && spec.Category != ObjectCategory.Charge)
+            {
+                if (!instance.TryGetComponent<Rigidbody>(out _)) instance.AddComponent<Rigidbody>();
+                var block = instance.AddComponent<DestructibleBlock>();
+                block.Initialize(placed.InstanceId, integrityTable.Create(spec.Durability), spec.Size, cellSize,
+                    debrisPool, destructionSettings);
+                block.Broken += OnBlockBroken;
+                blocks[placed.InstanceId] = block;
+            }
+
             Move(placed);
+        }
+
+        private void OnBlockBroken(int instanceId) => BlockBroken?.Invoke(instanceId);
+
+        private void OnModeChanged(SandboxMode mode)
+        {
+            if (mode == SandboxMode.Launch)
+            {
+                // Make sure physics queries (neighbour checks) see the latest placed positions.
+                Physics.SyncTransforms();
+                foreach (var block in blocks.Values) block.EnterLaunch();
+                return;
+            }
+
+            // Back to build: the layout is the truth. Clear debris, make blocks whole and put everything back.
+            debrisPool.ReleaseAll();
+            foreach (var block in blocks.Values) block.ResetState();
+            foreach (var placed in builder.Layout.Objects) Move(placed);
         }
 
         private void Move(PlacedObject placed)
@@ -82,6 +131,11 @@ namespace BlastLab.Presentation
         {
             if (!views.TryGetValue(instanceId, out var view)) return;
             views.Remove(instanceId);
+            if (blocks.TryGetValue(instanceId, out var block))
+            {
+                block.Broken -= OnBlockBroken;
+                blocks.Remove(instanceId);
+            }
             Destroy(view.gameObject);
         }
     }

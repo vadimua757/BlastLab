@@ -1,7 +1,5 @@
-using System.Collections.Generic;
 using BlastLab.Application;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using EnhancedTouch = UnityEngine.InputSystem.EnhancedTouch;
 
@@ -25,9 +23,7 @@ namespace BlastLab.Presentation
         private float yawVelocity;
         private float pitchVelocity;
 
-        // Reused for UI hit tests so that no garbage is created per gesture.
-        private PointerEventData pointerData;
-        private readonly List<RaycastResult> uiHits = new List<RaycastResult>(8);
+        private readonly UiHitTester ui = new UiHitTester();
 
         /// <summary>Current camera state, for debugging and future systems.</summary>
         public OrbitCamera Orbit => orbit;
@@ -153,17 +149,7 @@ namespace BlastLab.Presentation
             orbit.Pan(-screenDelta.x * unitsPerPixel, -screenDelta.y * unitsPerPixel);
         }
 
-        private bool IsOverUi(Vector2 screenPosition)
-        {
-            var eventSystem = EventSystem.current; // lives in the MainMenu scene, so it cannot be a serialized reference
-            if (eventSystem == null) return false;
-
-            pointerData ??= new PointerEventData(eventSystem);
-            pointerData.position = screenPosition;
-            uiHits.Clear();
-            eventSystem.RaycastAll(pointerData, uiHits);
-            return uiHits.Count > 0;
-        }
+        private bool IsOverUi(Vector2 screenPosition) => ui.IsOverUi(screenPosition);
 
         private void ApplyToTransform()
         {

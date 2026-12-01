@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9435cf59f9284094bb84cc5a2fb255b4, type: 3}
+  m_Name: DestructionSettings
+  m_EditorClassIdentifier: BlastLab.Simulation::BlastLab.Simulation.DestructionSettings
+  integrityPerTier:
+  - 20
+  - 40
+  - 70
+  - 110
+  - 160
+  impactDamageThreshold: 3
+  impactDamagePerImpulse: 4
+  wakeSpeed: 1.5
+  massPerCell: 1
+  debrisCapacity: 240
+  debrisScale: 0.9
+  debrisScatter: 1.5
+  debrisLifetime: 6
+  debrisFadeTime: 0.6

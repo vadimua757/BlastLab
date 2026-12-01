@@ -7,7 +7,8 @@
         "BlastLab.Core",
         "BlastLab.Application",
         "BlastLab.Domain",
-        "BlastLab.Presentation"
+        "BlastLab.Presentation",
+        "BlastLab.Simulation"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

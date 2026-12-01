@@ -23,10 +23,10 @@ Assets/_BlastLab/
 | BlastLab.Simulation | Domain |
 | BlastLab.Presentation | Application, Simulation, Domain, UnityEngine.UI, Unity.InputSystem |
 | BlastLab.Infrastructure | Domain, Application |
-| BlastLab.Core | Domain, Application, Presentation (composition root: GameBootstrapper, SceneLoader, AppSettings) |
+| BlastLab.Core | Domain, Application, Presentation, Simulation (composition root: GameBootstrapper, SandboxBootstrapper, SceneLoader, AppSettings) |
 | BlastLab.Editor (Editor) | — (PlayFromMainMenu: Play з будь-якої сцени стартує з MainMenu) |
 | BlastLab.Tests (Editor) | усі модулі |
-| BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation |
+| BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation, Simulation |
 
 
 ## Запуск
@@ -46,6 +46,13 @@ Assets/_BlastLab/
 - Без вибраного об'єкта: тап по блоку виділяє його; тап по вільній землі переносить виділений блок.
 - Кнопки праворуч: **Rotate** (наступний об'єкт або виділений блок на 90°), **Delete**, **Undo** / **Redo**, **Launch** / **Build** (у режимі Launch редагування заблоковане).
 - Сітка й ліміти — `ScriptableObjects/PlacementSettings.asset`, каталог — `ScriptableObjects/Catalog/ObjectCatalog.asset`.
+
+## Руйнування (режим Launch)
+- Блоки стоять нерухомо, доки їх не зачепить удар або вони не втратять опору; тоді фізика отримує їх і всі дотичні блоки.
+- Кожен блок має абстрактну ігрову «цілісність» за рівнем міцності 1–5; на нулі розпадається на уламки з пулу.
+- **Лише в Editor і development-збірці:** тап по блоку в режимі Launch ламає його (для перевірки до появи зарядів у TASK 007).
+- Повернення в **Build** відновлює всі об'єкти з layout і прибирає уламки.
+- Налаштування — `ScriptableObjects/DestructionSettings.asset` (ігрові значення, не фізичні властивості матеріалів).
 
 ## Прогрес
 Див. `AGENTS.md` (правила роботи) і git log.

@@ -1,7 +1,7 @@
 {
     "name": "BlastLab.Core",
     "rootNamespace": "BlastLab.Core",
-    "references": ["BlastLab.Domain","BlastLab.Application","BlastLab.Presentation"],
+    "references": ["BlastLab.Domain","BlastLab.Application","BlastLab.Presentation","BlastLab.Simulation"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

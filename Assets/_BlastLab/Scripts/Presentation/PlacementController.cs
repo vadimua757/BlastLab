@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using BlastLab.Application;
 using BlastLab.Domain;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using EnhancedTouch = UnityEngine.InputSystem.EnhancedTouch;
 
@@ -28,8 +27,7 @@ namespace BlastLab.Presentation
         [SerializeField, Min(1f)] private float maxRayDistance = 200f;
 
         private readonly Dictionary<ObjectId, Ghost> ghosts = new Dictionary<ObjectId, Ghost>();
-        private readonly List<RaycastResult> uiHits = new List<RaycastResult>(8);
-        private PointerEventData pointerData;
+        private readonly UiHitTester ui = new UiHitTester();
 
         private SandboxBuilder builder;
         private SandboxView view;
@@ -357,17 +355,7 @@ namespace BlastLab.Presentation
             selectionMarker.gameObject.SetActive(true);
         }
 
-        private bool IsOverUi(Vector2 screenPosition)
-        {
-            var eventSystem = EventSystem.current; // lives in the MainMenu scene, so it cannot be a serialized reference
-            if (eventSystem == null) return false;
-
-            pointerData ??= new PointerEventData(eventSystem);
-            pointerData.position = screenPosition;
-            uiHits.Clear();
-            eventSystem.RaycastAll(pointerData, uiHits);
-            return uiHits.Count > 0;
-        }
+        private bool IsOverUi(Vector2 screenPosition) => ui.IsOverUi(screenPosition);
 
         private static void SetLayerRecursively(Transform root, int layer)
         {
