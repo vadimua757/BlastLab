@@ -1,4 +1,4 @@
-namespace BlastLab.Core
+namespace BlastLab.Application
 {
     /// <summary>Top-level application states.</summary>
     public enum GameState

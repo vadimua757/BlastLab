@@ -1,33 +1,40 @@
+using BlastLab.Application;
 using BlastLab.Domain;
+using BlastLab.Presentation;
 using UnityEngine;
 
 namespace BlastLab.Core
 {
     /// <summary>
-    /// Composition root, placed in the MainMenu (initial) scene. Applies <see cref="AppSettings"/>,
-    /// creates the <see cref="GameStateMachine"/> and enters <see cref="GameState.MainMenu"/>.
-    /// Dependencies are wired explicitly here; no Singletons.
+    /// Composition root in the MainMenu scene, which stays loaded for the whole session (Sandbox is loaded on top).
+    /// Applies <see cref="AppSettings"/>, creates <see cref="GameFlow"/> and hands it to the views. No Singletons.
     /// </summary>
     public sealed class GameBootstrapper : MonoBehaviour
     {
         [SerializeField] private AppSettings settings;
+        [SerializeField] private ShellView shellView;
 
-        /// <summary>State machine created on Awake. Pass it explicitly to systems that need it.</summary>
-        public GameStateMachine StateMachine { get; private set; }
+        /// <summary>Game flow created on Awake. Passed explicitly to systems that need it.</summary>
+        public GameFlow Flow { get; private set; }
 
         private void Awake()
         {
-            if (settings == null)
+            if (settings == null || shellView == null)
             {
-                Debug.LogError("GameBootstrapper: AppSettings is not assigned.", this);
+                Debug.LogError("GameBootstrapper: AppSettings or ShellView is not assigned.", this);
                 enabled = false;
                 return;
             }
 
-            Application.targetFrameRate = settings.TargetFrameRate;
-            StateMachine = new GameStateMachine();
-            StateMachine.StateChanged += (from, to) => Debug.Log($"GameState: {from} -> {to}");
-            StateMachine.ChangeTo(GameState.MainMenu);
+            // Full name: inside BlastLab.* the short name "Application" means the BlastLab.Application namespace.
+            UnityEngine.Application.targetFrameRate = settings.TargetFrameRate;
+
+            var states = new GameStateMachine();
+            states.StateChanged += (from, to) => Debug.Log($"GameState: {from} -> {to}");
+
+            Flow = new GameFlow(states, new SceneLoader(), settings.SandboxSceneName);
+            shellView.Initialize(Flow);
+            Flow.Start();
             Debug.Log($"{AppInfo.ProductName} bootstrapped.");
         }
     }

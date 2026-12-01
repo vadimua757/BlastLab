@@ -1,10 +1,10 @@
 using System;
 
-namespace BlastLab.Core
+namespace BlastLab.Application
 {
     /// <summary>
-    /// Minimal top-level state machine. Plain C# (no MonoBehaviour), created and owned by <see cref="GameBootstrapper"/>.
-    /// Allowed transitions: None → MainMenu, MainMenu ↔ Sandbox.
+    /// Minimal top-level state machine. Plain C# (no MonoBehaviour), created by the composition root (Core) and driven by <see cref="GameFlow"/>.
+    /// Allowed transitions: None → MainMenu, MainMenu ↔ Sandbox. Does not load scenes itself.
     /// </summary>
     public sealed class GameStateMachine
     {

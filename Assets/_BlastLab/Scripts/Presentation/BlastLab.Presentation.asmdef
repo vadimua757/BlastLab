@@ -1,7 +1,7 @@
 {
     "name": "BlastLab.Presentation",
     "rootNamespace": "BlastLab.Presentation",
-    "references": ["BlastLab.Application","BlastLab.Simulation","BlastLab.Domain"],
+    "references": ["BlastLab.Application","BlastLab.Simulation","BlastLab.Domain","UnityEngine.UI","Unity.InputSystem"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

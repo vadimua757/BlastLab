@@ -10,9 +10,9 @@
 ```
 Assets/_BlastLab/
   Art/ Audio/ Prefabs/ Scenes/ ScriptableObjects/ Settings/
-  Scripts/{Core,Domain,Application,Presentation,Simulation,Infrastructure}
-  Scenes: MainMenu (початкова), Sandbox (підлога, камера, світло)
-  Tests/EditMode
+  Scripts/{Core,Domain,Application,Presentation,Simulation,Infrastructure,Editor}
+  Scenes: MainMenu (початкова, постійна: bootstrap + UI), Sandbox (підлога, камера, світло; завантажується additive)
+  Tests/EditMode, Tests/PlayMode
 ```
 
 ## Assembly Definitions
@@ -21,10 +21,12 @@ Assets/_BlastLab/
 | BlastLab.Domain | — (без UnityEngine) |
 | BlastLab.Application | Domain |
 | BlastLab.Simulation | Domain |
-| BlastLab.Presentation | Application, Simulation, Domain |
+| BlastLab.Presentation | Application, Simulation, Domain, UnityEngine.UI, Unity.InputSystem |
 | BlastLab.Infrastructure | Domain, Application |
-| BlastLab.Core | Domain, Application (composition root: GameBootstrapper, GameStateMachine, AppSettings) |
+| BlastLab.Core | Domain, Application, Presentation (composition root: GameBootstrapper, SceneLoader, AppSettings) |
+| BlastLab.Editor (Editor) | — (PlayFromMainMenu: Play з будь-якої сцени стартує з MainMenu) |
 | BlastLab.Tests (Editor) | усі модулі |
+| BlastLab.Tests.PlayMode | Core, Application |
 
 
 ## Запуск
@@ -34,7 +36,7 @@ Assets/_BlastLab/
 Див. `AGENTS.md` (правила роботи) і git log.
 
 ## Тести
-Unity: Window ▸ General ▸ Test Runner ▸ EditMode ▸ Run All.
+Unity: Window ▸ General ▸ Test Runner ▸ EditMode / PlayMode ▸ Run All.
 CLI: `Unity.exe -batchmode -nographics -projectPath <path> -runTests -testPlatform EditMode -testResults results.xml` (потрібна активована ліцензія).
 
 ## Збірка Android

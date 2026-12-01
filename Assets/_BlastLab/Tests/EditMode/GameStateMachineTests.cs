@@ -1,5 +1,5 @@
 using System;
-using BlastLab.Core;
+using BlastLab.Application;
 using NUnit.Framework;
 
 namespace BlastLab.Tests
