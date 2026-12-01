@@ -1,0 +1,43 @@
+using BlastLab.Domain;
+using UnityEngine;
+
+namespace BlastLab.Presentation
+{
+    /// <summary>
+    /// One catalog entry: game data (id, category, durability, size in cells) plus what the player sees (name, icon, prefab).
+    /// Prefab convention: pivot at the bottom centre of the footprint, size = SizeInCells × cell size.
+    /// </summary>
+    [CreateAssetMenu(fileName = "Object", menuName = "BlastLab/Sandbox Object")]
+    public sealed class SandboxObjectConfig : ScriptableObject
+    {
+        [Tooltip("Stable id saved in layouts. Lowercase letters, digits and '_'. Do not rename after release.")]
+        [SerializeField] private string id = "block_new";
+        [SerializeField] private string displayName = "New Block";
+        [SerializeField] private ObjectCategory category = ObjectCategory.Block;
+        [SerializeField] private DurabilityTier durability = DurabilityTier.Medium;
+        [Tooltip("Footprint in grid cells (X, Y = height, Z) when not rotated.")]
+        [SerializeField] private Vector3Int sizeInCells = new Vector3Int(2, 2, 2);
+        [SerializeField] private GameObject prefab;
+        [Tooltip("Catalog button icon. Optional until the catalog panel (TASK 005).")]
+        [SerializeField] private Sprite icon;
+
+        public string Id => id;
+        public string DisplayName => displayName;
+        public ObjectCategory Category => category;
+        public DurabilityTier Durability => durability;
+        public Vector3Int SizeInCells => sizeInCells;
+        public GameObject Prefab => prefab;
+        public Sprite Icon => icon;
+
+        /// <summary>Game description for the Domain layer. Throws if the data is invalid.</summary>
+        public ObjectSpec ToSpec() =>
+            new ObjectSpec(new ObjectId(id), category, durability, new GridVector(sizeInCells.x, sizeInCells.y, sizeInCells.z));
+
+        private void OnValidate()
+        {
+            if (!ObjectId.IsValid(id))
+                Debug.LogWarning($"{name}: id '{id}' is invalid. Use lowercase letters, digits and '_'.", this);
+            sizeInCells = Vector3Int.Max(sizeInCells, Vector3Int.one);
+        }
+    }
+}

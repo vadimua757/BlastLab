@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 801cb3b6a9cd55b4ca35fe4fe29a7b9e, type: 3}
+  m_Name: ObjectCatalog
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.ObjectCatalogConfig
+  objects:
+  - {fileID: 11400000, guid: 3e89963c06395f14aa1c9da1acbf228d, type: 2}
+  - {fileID: 11400000, guid: 54d34cce3d6d648419fed3340340ed38, type: 2}
+  - {fileID: 11400000, guid: c0bf6d23f6a9c984dbcc33c91f8c3dd7, type: 2}
+  - {fileID: 11400000, guid: f1b21d1dc1423d147846e7d17c300cde, type: 2}
+  - {fileID: 11400000, guid: 699dfd757cc0ea442b4583e36266ba78, type: 2}
+  - {fileID: 11400000, guid: e5f54959b4198a641a9146e18a4b1e65, type: 2}
+  - {fileID: 11400000, guid: aa619b964b767be4bb59b0f0621ca139, type: 2}
+  - {fileID: 11400000, guid: 15a4e5dd838341d4388cf037c082ca4c, type: 2}
+  - {fileID: 11400000, guid: 6121c86c38f5a7343b0b3ba032d9b8f0, type: 2}

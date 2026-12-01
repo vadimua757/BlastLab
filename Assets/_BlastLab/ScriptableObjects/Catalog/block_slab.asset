@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c13f9eab5206b694b8d6261c777627eb, type: 3}
+  m_Name: block_slab
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SandboxObjectConfig
+  id: block_slab
+  displayName: Slab
+  category: 0
+  durability: 2
+  sizeInCells: {x: 4, y: 1, z: 4}
+  prefab: {fileID: 8953580283016214638, guid: 1a914f15a11e2f541baf11eecb8222cd, type: 3}
+  icon: {fileID: 0}

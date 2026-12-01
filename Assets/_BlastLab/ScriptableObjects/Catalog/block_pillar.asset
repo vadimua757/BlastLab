@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c13f9eab5206b694b8d6261c777627eb, type: 3}
+  m_Name: block_pillar
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SandboxObjectConfig
+  id: block_pillar
+  displayName: Pillar
+  category: 0
+  durability: 4
+  sizeInCells: {x: 1, y: 4, z: 1}
+  prefab: {fileID: 1235398220948505204, guid: e2e8794b0730c1240bdd5b317ae687b9, type: 3}
+  icon: {fileID: 0}

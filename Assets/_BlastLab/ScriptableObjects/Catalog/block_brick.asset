@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c13f9eab5206b694b8d6261c777627eb, type: 3}
+  m_Name: block_brick
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SandboxObjectConfig
+  id: block_brick
+  displayName: Brick
+  category: 0
+  durability: 3
+  sizeInCells: {x: 2, y: 1, z: 1}
+  prefab: {fileID: 1096241454453041300, guid: b1da248c759c6af4a9bfda5806c40c78, type: 3}
+  icon: {fileID: 0}
