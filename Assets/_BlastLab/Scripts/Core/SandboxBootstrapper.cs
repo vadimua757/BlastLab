@@ -20,6 +20,8 @@ namespace BlastLab.Core
         [SerializeField] private DestructionSettings destructionSettings;
         [SerializeField] private DebrisPool debrisPool;
         [SerializeField] private LaunchTapController launchTap;
+        [SerializeField] private BlastSettings blastSettings;
+        [SerializeField] private BlastController blastController;
 
         /// <summary>The sandbox editing service, created on Awake.</summary>
         public SandboxBuilder Builder { get; private set; }
@@ -27,7 +29,8 @@ namespace BlastLab.Core
         private void Awake()
         {
             if (catalog == null || placementSettings == null || sandboxView == null || placementController == null ||
-                buildPanel == null || destructionSettings == null || debrisPool == null || launchTap == null)
+                buildPanel == null || destructionSettings == null || debrisPool == null || launchTap == null ||
+                blastSettings == null || blastController == null)
             {
                 Debug.LogError("SandboxBootstrapper: a reference is not assigned.", this);
                 enabled = false;
@@ -43,7 +46,8 @@ namespace BlastLab.Core
             sandboxView.Initialize(Builder, catalog, cellSize, destructionSettings, debrisPool);
             placementController.Initialize(Builder, sandboxView, catalog, cellSize);
             buildPanel.Initialize(Builder, placementController, catalog);
-            launchTap.Initialize(Builder);
+            blastController.Initialize(Builder, blastSettings);
+            launchTap.Initialize(Builder, blastController);
         }
     }
 }

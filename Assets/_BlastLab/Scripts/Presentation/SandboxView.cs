@@ -20,6 +20,7 @@ namespace BlastLab.Presentation
 
         private readonly Dictionary<int, PlacedObjectView> views = new Dictionary<int, PlacedObjectView>();
         private readonly Dictionary<int, DestructibleBlock> blocks = new Dictionary<int, DestructibleBlock>();
+        private readonly Dictionary<int, BlastCharge> charges = new Dictionary<int, BlastCharge>();
         private SandboxBuilder builder;
         private ObjectCatalogConfig catalog;
         private float cellSize;
@@ -64,6 +65,8 @@ namespace BlastLab.Presentation
 
         public bool TryGetBlock(int instanceId, out DestructibleBlock block) => blocks.TryGetValue(instanceId, out block);
 
+        public bool TryGetCharge(int instanceId, out BlastCharge charge) => charges.TryGetValue(instanceId, out charge);
+
         /// <summary>World pose for an object of <paramref name="spec"/> at a grid position (pivot = bottom centre).</summary>
         public static void ComputePose(ObjectSpec spec, GridVector cell, GridRotation rotation, float cellSize,
             out Vector3 position, out Quaternion worldRotation)
@@ -86,8 +89,14 @@ namespace BlastLab.Presentation
             view.Bind(placed.InstanceId);
             views[placed.InstanceId] = view;
 
-            // Charges get their own behaviour in TASK 007; everything else can break.
-            if (builder.Catalog.TryGet(placed.ObjectId, out var spec) && spec.Category != ObjectCategory.Charge)
+            // Charges become Blast Orbs; everything else can break.
+            if (builder.Catalog.TryGet(placed.ObjectId, out var spec) && spec.Category == ObjectCategory.Charge)
+            {
+                var charge = instance.AddComponent<BlastCharge>();
+                charge.Initialize(placed.InstanceId, config.ChargePowerLevel);
+                charges[placed.InstanceId] = charge;
+            }
+            else if (spec != null)
             {
                 if (!instance.TryGetComponent<Rigidbody>(out _)) instance.AddComponent<Rigidbody>();
                 var block = instance.AddComponent<DestructibleBlock>();
@@ -115,6 +124,7 @@ namespace BlastLab.Presentation
             // Back to build: the layout is the truth. Clear debris, make blocks whole and put everything back.
             debrisPool.ReleaseAll();
             foreach (var block in blocks.Values) block.ResetState();
+            foreach (var charge in charges.Values) charge.ResetState();
             foreach (var placed in builder.Layout.Objects) Move(placed);
         }
 
@@ -136,6 +146,7 @@ namespace BlastLab.Presentation
                 block.Broken -= OnBlockBroken;
                 blocks.Remove(instanceId);
             }
+            charges.Remove(instanceId);
             Destroy(view.gameObject);
         }
     }

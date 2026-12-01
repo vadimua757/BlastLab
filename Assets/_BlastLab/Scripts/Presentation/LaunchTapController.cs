@@ -6,9 +6,9 @@ using EnhancedTouch = UnityEngine.InputSystem.EnhancedTouch;
 namespace BlastLab.Presentation
 {
     /// <summary>
-    /// Taps in launch mode. For now, in the Editor and development builds only, tapping a block breaks it,
-    /// so destruction can be tried before charges exist. TASK 007 adds triggering Blast Orbs here.
-    /// A press that moves more than a few pixels is a camera drag and is ignored.
+    /// Taps in launch mode: tapping a Blast Orb sets it off. In the Editor and development builds,
+    /// tapping a block breaks it directly (a testing aid). A press that moves more than a few pixels is a
+    /// camera drag and is ignored.
     /// </summary>
     public sealed class LaunchTapController : MonoBehaviour
     {
@@ -20,11 +20,16 @@ namespace BlastLab.Presentation
 
         private readonly UiHitTester ui = new UiHitTester();
         private SandboxBuilder builder;
+        private BlastController blasts;
         private bool pressActive;
         private bool pressCancelled;
         private Vector2 pressStart;
 
-        public void Initialize(SandboxBuilder sandboxBuilder) => builder = sandboxBuilder;
+        public void Initialize(SandboxBuilder sandboxBuilder, BlastController blastController)
+        {
+            builder = sandboxBuilder;
+            blasts = blastController;
+        }
 
         private void OnEnable() => EnhancedTouch.EnhancedTouchSupport.Enable();
 
@@ -85,10 +90,16 @@ namespace BlastLab.Presentation
 
         private void OnTap(Vector2 screenPosition)
         {
-            if (!debugBreakOnTap || !(UnityEngine.Application.isEditor || Debug.isDebugBuild)) return;
-
             if (!Physics.Raycast(worldCamera.ScreenPointToRay(screenPosition), out var hit, maxRayDistance,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return;
+
+            if (hit.collider.TryGetComponent<BlastCharge>(out var charge))
+            {
+                blasts.Detonate(charge);
+                return;
+            }
+
+            if (!debugBreakOnTap || !(UnityEngine.Application.isEditor || Debug.isDebugBuild)) return;
 
             var body = hit.collider.attachedRigidbody;
             if (body != null && body.TryGetComponent<DestructibleBlock>(out var block)) block.Break();

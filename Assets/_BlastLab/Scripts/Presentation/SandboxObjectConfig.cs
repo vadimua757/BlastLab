@@ -20,6 +20,8 @@ namespace BlastLab.Presentation
         [SerializeField] private GameObject prefab;
         [Tooltip("Catalog button icon. Optional until the catalog panel (TASK 005).")]
         [SerializeField] private Sprite icon;
+        [Tooltip("Charges only: abstract power level 1–5, see BlastSettings.")]
+        [SerializeField, Range(1, 5)] private int chargePowerLevel = 3;
 
         public string Id => id;
         public string DisplayName => displayName;
@@ -28,6 +30,7 @@ namespace BlastLab.Presentation
         public Vector3Int SizeInCells => sizeInCells;
         public GameObject Prefab => prefab;
         public Sprite Icon => icon;
+        public int ChargePowerLevel => chargePowerLevel;
 
         /// <summary>Game description for the Domain layer. Throws if the data is invalid.</summary>
         public ObjectSpec ToSpec() =>

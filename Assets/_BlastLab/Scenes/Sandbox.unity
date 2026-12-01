@@ -1950,6 +1950,7 @@ GameObject:
   - component: {fileID: 1834934063}
   - component: {fileID: 1834934062}
   - component: {fileID: 1834934066}
+  - component: {fileID: 1834934067}
   m_Layer: 0
   m_Name: Sandbox
   m_TagString: Untagged
@@ -1977,6 +1978,8 @@ MonoBehaviour:
   destructionSettings: {fileID: 11400000, guid: 096d18858b75d6848bd2a975e6581f64, type: 2}
   debrisPool: {fileID: 1115331544}
   launchTap: {fileID: 1834934066}
+  blastSettings: {fileID: 11400000, guid: 21e2ea297deb08c44bff06dd2d3f103e, type: 2}
+  blastController: {fileID: 1834934067}
 --- !u!114 &1834934063
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2041,6 +2044,18 @@ MonoBehaviour:
   debugBreakOnTap: 1
   tapSlop: 0.02
   maxRayDistance: 200
+--- !u!114 &1834934067
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1834934061}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4af20fa3f9f7d2148afaf668ea4ac57e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.BlastController
 --- !u!1 &1862386959
 GameObject:
   m_ObjectHideFlags: 0
