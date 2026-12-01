@@ -14,6 +14,12 @@ namespace BlastLab.Presentation
     public sealed class CameraRigController : MonoBehaviour
     {
         private const float WheelNotch = 120f; // Input System reports one mouse wheel notch as 120 on Windows
+        private const float MaxShakeOffset = 0.35f;   // world units at full shake
+        private const float MaxShakeRoll = 2.5f;      // degrees at full shake
+        private const float ShakeFrequency = 22f;
+        private const float ShakeDecayPerSecond = 1.6f;
+
+        private float trauma;
 
         [SerializeField] private CameraSettings settings;
 
@@ -151,11 +157,30 @@ namespace BlastLab.Presentation
 
         private bool IsOverUi(Vector2 screenPosition) => ui.IsOverUi(screenPosition);
 
+        /// <summary>
+        /// Adds camera shake, 0..1 ("trauma"). Shake strength is trauma squared, so small hits stay subtle,
+        /// and it fades out over time. Several blasts add up but never exceed 1.
+        /// </summary>
+        public void AddShake(float amount) => trauma = Mathf.Clamp01(trauma + Mathf.Max(0f, amount));
+
         private void ApplyToTransform()
         {
             var rotation = Quaternion.Euler(orbit.Pitch, orbit.Yaw, 0f);
             var target = new Vector3(orbit.TargetX, settings.TargetHeight, orbit.TargetZ);
-            transform.SetPositionAndRotation(target - rotation * Vector3.forward * orbit.Distance, rotation);
+            var position = target - rotation * Vector3.forward * orbit.Distance;
+
+            if (trauma > 0f)
+            {
+                // Smooth noise (not random jumps) so the shake reads as a rumble, not jitter.
+                var strength = trauma * trauma;
+                var time = Time.unscaledTime * ShakeFrequency;
+                var offset = new Vector3(Mathf.PerlinNoise(time, 0.1f) - 0.5f, Mathf.PerlinNoise(0.3f, time) - 0.5f, 0f) * 2f;
+                position += rotation * offset * (MaxShakeOffset * strength);
+                rotation *= Quaternion.Euler(0f, 0f, (Mathf.PerlinNoise(time, time) - 0.5f) * 2f * MaxShakeRoll * strength);
+                trauma = Mathf.Max(0f, trauma - ShakeDecayPerSecond * Time.unscaledDeltaTime);
+            }
+
+            transform.SetPositionAndRotation(position, rotation);
         }
     }
 }

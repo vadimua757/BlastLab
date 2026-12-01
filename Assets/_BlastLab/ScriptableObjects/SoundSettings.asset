@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4407e017da9b624d9079dae65d402ab, type: 3}
+  m_Name: SoundSettings
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SoundSettings
+  blastClips:
+  - {fileID: 8300000, guid: ffdb34b4b3ab1a440922d9f273e5ba93, type: 3}
+  - {fileID: 8300000, guid: e95592b3ead0ba44ebeb50f5125b3ade, type: 3}
+  - {fileID: 8300000, guid: d21084571056c524aa78d985c5858f2f, type: 3}
+  maxVoices: 6
+  volume: 0.9
+  volumePerLevel: 0.1
+  pitchRange: {x: 0.9, y: 1.1}
+  spatialBlend: 0.6
+  maxDistance: 60

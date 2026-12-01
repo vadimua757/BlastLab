@@ -69,3 +69,19 @@ File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application I
 - Реалістичний стиль: PBR-матеріали URP Lit з CC0-текстурами ambientCG (1K, ASTC 6×6 на Android). Джерела й ліцензія — `Assets/_BlastLab/Art/Textures/CREDITS.md`.
 - Матеріали — `Art/Materials/Palette` (за рівнем міцності) і `Art/Materials/Floor.mat`; меші блоків і уламків — `Art/Meshes`.
 - Пост-обробка — `Settings/SampleSceneProfile.asset` (ACES, bloom, віньєтка, корекція кольору).
+
+## Ефекти вибуху (TASK 008)
+- Частинки (спалах, вогонь, дим, пил, іскри) + короткий спалах світла — префаб `Prefabs/VFX/BlastEffect.prefab`, матеріали й текстури частинок — `Art/VFX` (текстури згенеровані скриптом).
+- Звук — 3 варіанти, синтезовані процедурно (без сторонніх аудіо-ассетів), `Audio/Blast_*.wav`.
+- Тряска камери (сильніша для вищого рівня й ближчого вибуху) і коротка вібрація на Android (вимикається в налаштуваннях).
+- **Бюджети** (стартові, уточнити профілюванням на пристроях):
+
+| Що | Ліміт | Де налаштувати |
+|---|---|---|
+| Одночасні ефекти вибуху | 6 (далі перевикористовується найстаріший) | `ScriptableObjects/VfxSettings.asset` |
+| Частинок на один ефект | до ~140 (1+24+30+30+40 max) | префаб `BlastEffect` |
+| Одночасні звуки | 6 | `ScriptableObjects/SoundSettings.asset` |
+| Уламки | 240 | `ScriptableObjects/DestructionSettings.asset` |
+
+- Усі пули створюються на старті сцени (`BoundedPool<T>` в Application), тож вибухи не створюють об'єктів.
+- Unity-модуль **Particle System** (вбудований, `com.unity.modules.particlesystem`) увімкнено в `Packages/manifest.json`.

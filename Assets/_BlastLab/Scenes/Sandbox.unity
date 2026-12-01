@@ -1490,6 +1490,54 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!1 &1085159325
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1085159327}
+  - component: {fileID: 1085159326}
+  m_Layer: 0
+  m_Name: Effects
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1085159326
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1085159325}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dabedad439f93044e8a5be077eee354a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.BlastEffectsView
+  vfx: {fileID: 11400000, guid: 85a2ec7c916664045a8e7e3c8c5ef59a, type: 2}
+  sound: {fileID: 11400000, guid: 9aa6f33f31e0e8c4a9b16bacef279a61, type: 2}
+  blastEffectPrefab: {fileID: 1269894663322048958, guid: 2c7a8270dbe915d4585fbbfefdd7674c, type: 3}
+  cameraRig: {fileID: 330585548}
+--- !u!4 &1085159327
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1085159325}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1834934065}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1099592053
 GameObject:
   m_ObjectHideFlags: 0
@@ -1980,6 +2028,7 @@ MonoBehaviour:
   launchTap: {fileID: 1834934066}
   blastSettings: {fileID: 11400000, guid: 21e2ea297deb08c44bff06dd2d3f103e, type: 2}
   blastController: {fileID: 1834934067}
+  blastEffects: {fileID: 1085159326}
 --- !u!114 &1834934063
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2026,6 +2075,7 @@ Transform:
   m_Children:
   - {fileID: 1666668225}
   - {fileID: 1115331545}
+  - {fileID: 1085159327}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1834934066

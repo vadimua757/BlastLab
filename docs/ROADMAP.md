@@ -88,7 +88,7 @@
 ### TASK 008 — VFX, аудіо і пулінг
 - **Мета:** виразний відгук без втрат продуктивності.
 - **Що зробити:**
-  - Генеричний `ObjectPool<T>` в Infrastructure на основі `UnityEngine.Pool`.
+  - Генеричний пул — `BoundedPool<T>` в **Application** (не Infrastructure: Presentation за правилами залежностей не бачить Infrastructure); чистий C#, з тестами.
   - Пули для уламків, частинок і звуків; ліміт активних уламків, найстаріші плавно зникають.
   - Стилізовані URP-частинки (спалах, пил, хвиля), тряска камери, haptics на Android.
   - `VfxSettings` і `AudioSettings` (ScriptableObject) з бюджетами під рівні якості.

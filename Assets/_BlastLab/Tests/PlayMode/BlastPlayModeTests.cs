@@ -50,7 +50,7 @@ namespace BlastLab.Tests.PlayMode
             view.TryGetBlock(cube, out var block);
 
             var detonated = 0;
-            blasts.ChargeDetonated += _ => detonated++;
+            blasts.ChargeDetonated += (id, center, level, profile) => detonated++;
             blasts.Detonate(firstCharge);
             yield return null;
 

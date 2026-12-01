@@ -24,8 +24,8 @@ namespace BlastLab.Presentation
         private SandboxBuilder builder;
         private BlastSettings settings;
 
-        /// <summary>Raised when an orb goes off, with its layout instance id.</summary>
-        public event Action<int> ChargeDetonated;
+        /// <summary>Raised when an orb goes off: layout instance id, centre, power level and the profile used.</summary>
+        public event Action<int, Vector3, int, BlastProfile> ChargeDetonated;
 
         public void Initialize(SandboxBuilder sandboxBuilder, BlastSettings blastSettings)
         {
@@ -110,7 +110,7 @@ namespace BlastLab.Presentation
                     body.AddForce(push, ForceMode.VelocityChange);
             }
 
-            ChargeDetonated?.Invoke(charge.InstanceId);
+            ChargeDetonated?.Invoke(charge.InstanceId, center, charge.PowerLevel, profile);
         }
 
         private void OnModeChanged(SandboxMode mode)
