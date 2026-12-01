@@ -1,0 +1,42 @@
+using BlastLab.Application;
+using BlastLab.Domain;
+using BlastLab.Presentation;
+using UnityEngine;
+
+namespace BlastLab.Core
+{
+    /// <summary>
+    /// Composition root of the Sandbox scene: builds the catalog, placement rules and <see cref="SandboxBuilder"/>
+    /// from the configs and hands them to the views. Everything is wired explicitly here.
+    /// </summary>
+    public sealed class SandboxBootstrapper : MonoBehaviour
+    {
+        [SerializeField] private ObjectCatalogConfig catalog;
+        [SerializeField] private PlacementSettings placementSettings;
+        [SerializeField] private SandboxView sandboxView;
+        [SerializeField] private PlacementController placementController;
+        [SerializeField] private BuildPanelView buildPanel;
+
+        /// <summary>The sandbox editing service, created on Awake.</summary>
+        public SandboxBuilder Builder { get; private set; }
+
+        private void Awake()
+        {
+            if (catalog == null || placementSettings == null || sandboxView == null || placementController == null || buildPanel == null)
+            {
+                Debug.LogError("SandboxBootstrapper: a reference is not assigned.", this);
+                enabled = false;
+                return;
+            }
+
+            var objectCatalog = catalog.BuildCatalog();
+            var rules = placementSettings.CreateRules(objectCatalog);
+            Builder = new SandboxBuilder(rules, new SandboxLayout());
+
+            var cellSize = placementSettings.CellSize;
+            sandboxView.Initialize(Builder, catalog, cellSize);
+            placementController.Initialize(Builder, sandboxView, catalog, cellSize);
+            buildPanel.Initialize(Builder, placementController, catalog);
+        }
+    }
+}

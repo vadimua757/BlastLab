@@ -26,7 +26,7 @@ Assets/_BlastLab/
 | BlastLab.Core | Domain, Application, Presentation (composition root: GameBootstrapper, SceneLoader, AppSettings) |
 | BlastLab.Editor (Editor) | — (PlayFromMainMenu: Play з будь-якої сцени стартує з MainMenu) |
 | BlastLab.Tests (Editor) | усі модулі |
-| BlastLab.Tests.PlayMode | Core, Application |
+| BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation |
 
 
 ## Запуск
@@ -40,6 +40,12 @@ Assets/_BlastLab/
 | Масштаб | щипок | колесо |
 
 Межі, швидкості та інерція налаштовуються в `Assets/_BlastLab/ScriptableObjects/CameraSettings.asset`.
+
+## Будівництво (Sandbox)
+- Вибрати об'єкт у панелі знизу → тап по землі або по блоку ставить його (поки палець притиснутий — прев'ю: зелене = можна, червоне = ні). Повторний тап по кнопці в панелі скасовує вибір.
+- Без вибраного об'єкта: тап по блоку виділяє його; тап по вільній землі переносить виділений блок.
+- Кнопки праворуч: **Rotate** (наступний об'єкт або виділений блок на 90°), **Delete**, **Undo** / **Redo**, **Launch** / **Build** (у режимі Launch редагування заблоковане).
+- Сітка й ліміти — `ScriptableObjects/PlacementSettings.asset`, каталог — `ScriptableObjects/Catalog/ObjectCatalog.asset`.
 
 ## Прогрес
 Див. `AGENTS.md` (правила роботи) і git log.

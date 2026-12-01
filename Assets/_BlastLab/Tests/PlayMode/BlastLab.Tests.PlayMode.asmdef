@@ -5,7 +5,9 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "BlastLab.Core",
-        "BlastLab.Application"
+        "BlastLab.Application",
+        "BlastLab.Domain",
+        "BlastLab.Presentation"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

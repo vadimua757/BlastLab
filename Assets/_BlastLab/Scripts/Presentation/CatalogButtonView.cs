@@ -1,0 +1,46 @@
+using System;
+using BlastLab.Domain;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BlastLab.Presentation
+{
+    /// <summary>One button in the catalog panel: colour swatch (or icon), name, and a highlight when chosen.</summary>
+    public sealed class CatalogButtonView : MonoBehaviour
+    {
+        [SerializeField] private Button button;
+        [SerializeField] private Image background;
+        [SerializeField] private Image swatch;
+        [SerializeField] private Text label;
+        [SerializeField] private Color normalColor = new Color(0.15f, 0.16f, 0.19f, 0.9f);
+        [SerializeField] private Color highlightColor = new Color(0.95f, 0.55f, 0.15f, 1f);
+
+        public ObjectId Id { get; private set; }
+
+        public void Bind(SandboxObjectConfig config, Action<ObjectId> onClick)
+        {
+            Id = new ObjectId(config.Id);
+            label.text = config.DisplayName;
+
+            if (config.Icon != null)
+            {
+                swatch.sprite = config.Icon;
+                swatch.color = Color.white;
+            }
+            else
+            {
+                // No icon yet: show the object's palette colour.
+                var renderer = config.Prefab != null ? config.Prefab.GetComponentInChildren<Renderer>() : null;
+                swatch.color = renderer != null && renderer.sharedMaterial != null ? renderer.sharedMaterial.color : Color.gray;
+            }
+
+            var id = Id;
+            button.onClick.AddListener(() => onClick(id));
+            SetHighlighted(false);
+        }
+
+        public void SetHighlighted(bool highlighted) => background.color = highlighted ? highlightColor : normalColor;
+
+        private void OnDestroy() => button.onClick.RemoveAllListeners();
+    }
+}

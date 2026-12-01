@@ -44,14 +44,19 @@ namespace BlastLab.Domain
             return PlacementResult.Ok;
         }
 
-        /// <summary>Moves or rotates an existing object if the new spot is free (it may overlap its own old spot).</summary>
-        public PlacementResult TryMove(SandboxLayout layout, int instanceId, GridVector position, GridRotation rotation)
+        /// <summary>Checks a move or rotation without changing the layout (it may overlap its own old spot).</summary>
+        public PlacementResult CanMove(SandboxLayout layout, int instanceId, GridVector position, GridRotation rotation)
         {
             if (!layout.TryGet(instanceId, out var current)) return PlacementResult.UnknownInstance;
             if (!catalog.TryGet(current.ObjectId, out var spec)) return PlacementResult.UnknownObject;
+            return CheckSpace(layout, spec.GetFootprint(rotation), position, instanceId);
+        }
 
-            var result = CheckSpace(layout, spec.GetFootprint(rotation), position, instanceId);
-            if (result == PlacementResult.Ok)
+        /// <summary>Moves or rotates an existing object if the new spot is free (it may overlap its own old spot).</summary>
+        public PlacementResult TryMove(SandboxLayout layout, int instanceId, GridVector position, GridRotation rotation)
+        {
+            var result = CanMove(layout, instanceId, position, rotation);
+            if (result == PlacementResult.Ok && layout.TryGet(instanceId, out var current))
                 layout.Replace(current.WithTransform(position, rotation));
             return result;
         }

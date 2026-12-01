@@ -10,5 +10,8 @@ namespace BlastLab.Domain
         Overlaps = 4,
         TooManyObjects = 5,
         TooManyCharges = 6,
+
+        /// <summary>Editing is not allowed right now (for example, during launch).</summary>
+        EditingLocked = 7,
     }
 }
