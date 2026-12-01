@@ -27,6 +27,9 @@ namespace BlastLab.Core
         /// <summary>The sandbox editing service, created on Awake.</summary>
         public SandboxBuilder Builder { get; private set; }
 
+        /// <summary>Slow motion and pause, created on Awake.</summary>
+        public TimeController TimeControl { get; private set; }
+
         private void Awake()
         {
             if (catalog == null || placementSettings == null || sandboxView == null || placementController == null ||
@@ -46,10 +49,19 @@ namespace BlastLab.Core
             debrisPool.Initialize(destructionSettings);
             sandboxView.Initialize(Builder, catalog, cellSize, destructionSettings, debrisPool);
             placementController.Initialize(Builder, sandboxView, catalog, cellSize);
-            buildPanel.Initialize(Builder, placementController, catalog);
+            // Time.timeScale is global: always return to normal speed when leaving launch or the scene.
+            TimeControl = new TimeController(new UnityTimeTarget(), Time.fixedDeltaTime);
+            Builder.ModeChanged += mode => { if (mode == SandboxMode.Build) TimeControl.ResetToNormal(); };
+
+            buildPanel.Initialize(Builder, placementController, catalog, TimeControl);
             blastController.Initialize(Builder, blastSettings);
             launchTap.Initialize(Builder, blastController);
             blastEffects.Initialize(blastController, Builder);
+        }
+
+        private void OnDestroy()
+        {
+            TimeControl?.ResetToNormal();
         }
     }
 }

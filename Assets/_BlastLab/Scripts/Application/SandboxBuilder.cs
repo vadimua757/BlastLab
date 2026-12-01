@@ -34,6 +34,12 @@ namespace BlastLab.Application
 
         public event Action<SandboxMode> ModeChanged;
 
+        /// <summary>
+        /// Raised by <see cref="RestartLaunch"/>: views put everything back as placed and arm it again,
+        /// staying in launch mode. The layout itself never changes during launch, so it is the snapshot.
+        /// </summary>
+        public event Action LaunchRestarted;
+
         public SandboxLayout Layout { get; }
         public ObjectCatalog Catalog => rules.Catalog;
         public SandboxMode Mode { get; private set; } = SandboxMode.Build;
@@ -47,6 +53,14 @@ namespace BlastLab.Application
             Mode = mode;
             ModeChanged?.Invoke(mode);
             HistoryChanged?.Invoke();
+        }
+
+        /// <summary>Starts the launch over from the placed layout. Only in launch mode; returns false otherwise.</summary>
+        public bool RestartLaunch()
+        {
+            if (Mode != SandboxMode.Launch) return false;
+            LaunchRestarted?.Invoke();
+            return true;
         }
 
         /// <summary>Checks a placement without changing anything (used for the preview colour).</summary>

@@ -40,12 +40,15 @@ namespace BlastLab.Presentation
 
             blasts.ChargeDetonated += OnChargeDetonated;
             builder.ModeChanged += OnModeChanged;
+            builder.LaunchRestarted += OnLaunchRestarted;
         }
 
         private void OnDestroy()
         {
             if (blasts != null) blasts.ChargeDetonated -= OnChargeDetonated;
-            if (builder != null) builder.ModeChanged -= OnModeChanged;
+            if (builder == null) return;
+            builder.ModeChanged -= OnModeChanged;
+            builder.LaunchRestarted -= OnLaunchRestarted;
         }
 
         private void OnChargeDetonated(int instanceId, Vector3 center, int powerLevel, BlastProfile profile)
@@ -114,7 +117,13 @@ namespace BlastLab.Presentation
 
         private void OnModeChanged(SandboxMode mode)
         {
-            if (mode != SandboxMode.Build) return;
+            if (mode == SandboxMode.Build) StopAll();
+        }
+
+        private void OnLaunchRestarted() => StopAll();
+
+        private void StopAll()
+        {
             effects.ReleaseAll();
             voices.ReleaseAll();
         }

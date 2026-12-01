@@ -7,7 +7,8 @@ using UnityEngine.UI;
 namespace BlastLab.Presentation
 {
     /// <summary>
-    /// Sandbox build UI: catalog buttons (generated from the catalog), Undo, Redo, Rotate, Delete,
+    /// Sandbox UI. Build mode: catalog buttons (generated from the catalog), Undo, Redo, Rotate, Delete.
+    /// Launch mode: Reset (same launch again), Slow (slow motion) and Pause. Always:
     /// the Build/Launch switch and a short hint when an action is refused.
     /// </summary>
     public sealed class BuildPanelView : MonoBehaviour
@@ -21,20 +22,28 @@ namespace BlastLab.Presentation
         [SerializeField] private Button deleteButton;
         [SerializeField] private Button modeButton;
         [SerializeField] private Text modeLabel;
+        [SerializeField] private Button resetButton;
+        [SerializeField] private Button slowButton;
+        [SerializeField] private Text slowLabel;
+        [SerializeField] private Button pauseButton;
+        [SerializeField] private Text pauseLabel;
         [SerializeField] private Text hintText;
         [SerializeField, Min(0.5f)] private float hintSeconds = 2f;
 
         private readonly List<CatalogButtonView> catalogButtons = new List<CatalogButtonView>();
         private SandboxBuilder builder;
         private PlacementController placement;
+        private TimeController time;
         private float hintHideTime;
 
         public int CatalogButtonCount => catalogButtons.Count;
 
-        public void Initialize(SandboxBuilder sandboxBuilder, PlacementController placementController, ObjectCatalogConfig catalog)
+        public void Initialize(SandboxBuilder sandboxBuilder, PlacementController placementController, ObjectCatalogConfig catalog,
+            TimeController timeController)
         {
             builder = sandboxBuilder;
             placement = placementController;
+            time = timeController;
 
             foreach (var config in catalog.Objects)
             {
@@ -48,11 +57,15 @@ namespace BlastLab.Presentation
             rotateButton.onClick.AddListener(placement.RotateAction);
             deleteButton.onClick.AddListener(placement.DeleteSelected);
             modeButton.onClick.AddListener(ToggleMode);
+            resetButton.onClick.AddListener(OnReset);
+            slowButton.onClick.AddListener(time.ToggleSlow);
+            pauseButton.onClick.AddListener(time.TogglePause);
 
             builder.HistoryChanged += Refresh;
             builder.ModeChanged += OnModeChanged;
             placement.SelectionChanged += Refresh;
             placement.ActionFailed += ShowHint;
+            time.Changed += Refresh;
 
             hintText.gameObject.SetActive(false);
             Refresh();
@@ -65,11 +78,15 @@ namespace BlastLab.Presentation
             builder.ModeChanged -= OnModeChanged;
             placement.SelectionChanged -= Refresh;
             placement.ActionFailed -= ShowHint;
+            time.Changed -= Refresh;
             undoButton.onClick.RemoveAllListeners();
             redoButton.onClick.RemoveAllListeners();
             rotateButton.onClick.RemoveAllListeners();
             deleteButton.onClick.RemoveAllListeners();
             modeButton.onClick.RemoveAllListeners();
+            resetButton.onClick.RemoveAllListeners();
+            slowButton.onClick.RemoveAllListeners();
+            pauseButton.onClick.RemoveAllListeners();
         }
 
         private void Update()
@@ -81,6 +98,13 @@ namespace BlastLab.Presentation
         private void OnUndo() => builder.Undo();
 
         private void OnRedo() => builder.Redo();
+
+        // Same launch again, running (a paused restart would look like nothing happened).
+        private void OnReset()
+        {
+            builder.RestartLaunch();
+            time.SetPaused(false);
+        }
 
         private void ToggleMode() =>
             builder.SetMode(builder.Mode == SandboxMode.Build ? SandboxMode.Launch : SandboxMode.Build);
@@ -96,6 +120,17 @@ namespace BlastLab.Presentation
             rotateButton.interactable = building && (placement.ActiveItem.HasValue || placement.SelectedInstance != 0);
             deleteButton.interactable = building && placement.SelectedInstance != 0;
             modeLabel.text = building ? "Launch" : "Build";
+
+            // Each mode shows only its own tools.
+            undoButton.gameObject.SetActive(building);
+            redoButton.gameObject.SetActive(building);
+            rotateButton.gameObject.SetActive(building);
+            deleteButton.gameObject.SetActive(building);
+            resetButton.gameObject.SetActive(!building);
+            slowButton.gameObject.SetActive(!building);
+            pauseButton.gameObject.SetActive(!building);
+            slowLabel.text = time.IsSlow ? "Normal" : "Slow";
+            pauseLabel.text = time.IsPaused ? "Play" : "Pause";
 
             foreach (var button in catalogButtons)
                 button.SetHighlighted(placement.ActiveItem.HasValue && placement.ActiveItem.Value == button.Id);

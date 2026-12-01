@@ -48,6 +48,7 @@ namespace BlastLab.Presentation
             builder.ObjectMoved += Move;
             builder.ObjectRemoved += Despawn;
             builder.ModeChanged += OnModeChanged;
+            builder.LaunchRestarted += OnLaunchRestarted;
 
             foreach (var placed in builder.Layout.Objects) Spawn(placed);
         }
@@ -59,6 +60,7 @@ namespace BlastLab.Presentation
             builder.ObjectMoved -= Move;
             builder.ObjectRemoved -= Despawn;
             builder.ModeChanged -= OnModeChanged;
+            builder.LaunchRestarted -= OnLaunchRestarted;
         }
 
         public bool TryGetView(int instanceId, out PlacedObjectView view) => views.TryGetValue(instanceId, out view);
@@ -113,15 +115,27 @@ namespace BlastLab.Presentation
 
         private void OnModeChanged(SandboxMode mode)
         {
-            if (mode == SandboxMode.Launch)
-            {
-                // Make sure physics queries (neighbour checks) see the latest placed positions.
-                Physics.SyncTransforms();
-                foreach (var block in blocks.Values) block.EnterLaunch();
-                return;
-            }
+            if (mode == SandboxMode.Launch) ArmForLaunch();
+            else RestoreLayout();
+        }
 
-            // Back to build: the layout is the truth. Clear debris, make blocks whole and put everything back.
+        // Same launch again: put everything back as placed, then arm it.
+        private void OnLaunchRestarted()
+        {
+            RestoreLayout();
+            ArmForLaunch();
+        }
+
+        private void ArmForLaunch()
+        {
+            // Make sure physics queries (neighbour checks) see the latest placed positions.
+            Physics.SyncTransforms();
+            foreach (var block in blocks.Values) block.EnterLaunch();
+        }
+
+        // The layout is the truth: clear debris, make blocks whole and put everything back.
+        private void RestoreLayout()
+        {
             debrisPool.ReleaseAll();
             foreach (var block in blocks.Values) block.ResetState();
             foreach (var charge in charges.Values) charge.ResetState();

@@ -35,11 +35,14 @@ namespace BlastLab.Presentation
                 profiles[level - 1] = settings.CreateProfile(level);
 
             builder.ModeChanged += OnModeChanged;
+            builder.LaunchRestarted += OnLaunchRestarted;
         }
 
         private void OnDestroy()
         {
-            if (builder != null) builder.ModeChanged -= OnModeChanged;
+            if (builder == null) return;
+            builder.ModeChanged -= OnModeChanged;
+            builder.LaunchRestarted -= OnLaunchRestarted;
         }
 
         /// <summary>Sets the orb off now. Ignored outside launch mode or if it already went off.</summary>
@@ -112,6 +115,8 @@ namespace BlastLab.Presentation
 
             ChargeDetonated?.Invoke(charge.InstanceId, center, charge.PowerLevel, profile);
         }
+
+        private void OnLaunchRestarted() => OnModeChanged(SandboxMode.Launch);
 
         private void OnModeChanged(SandboxMode mode)
         {
