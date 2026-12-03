@@ -37,3 +37,11 @@ Downloaded 2026-12-01 as 1k FBX + Diffuse / NormalGL / ARM maps (`Art/Models/<id
 | Barrel_01 (oxide_grey) | Metal Drum (prop_barrel) | https://polyhaven.com/a/Barrel_01 |
 | Barrel_01 (explosive) | Explosive Barrel (charge_barrel) | https://polyhaven.com/a/Barrel_01 |
 | cardboard_box_01 | Cardboard Box (prop_cardboard_box) | https://polyhaven.com/a/cardboard_box_01 |
+
+## Quarry environment (CC0)
+| Asset | Used for | Source |
+|---|---|---|
+| Rock051 (ambientCG) | Quarry walls, boulders | https://ambientcg.com/view?id=Rock051 |
+| Gravel043 (ambientCG) | Quarry floor | https://ambientcg.com/view?id=Gravel043 |
+| Concrete034 (ambientCG) | Build pad | https://ambientcg.com/view?id=Concrete034 |
+| kloofendal_48d_partly_cloudy_puresky (Poly Haven HDRI, 2k) | Sky, reflections, ambient and sun direction | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
