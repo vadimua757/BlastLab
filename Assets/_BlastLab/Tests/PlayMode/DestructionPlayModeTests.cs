@@ -59,7 +59,8 @@ namespace BlastLab.Tests.PlayMode
             bottomBlock.Break();
 
             Assert.IsFalse(bottomBlock.gameObject.activeSelf, "The intact block is hidden.");
-            Assert.AreEqual(8, pool.ActiveCount, "A 2x2x2 cube breaks into 8 chunks.");
+            Assert.AreEqual(bottomBlock.PieceCount, pool.ActiveCount, "The block breaks into its pre-made pieces.");
+            Assert.Greater(bottomBlock.PieceCount, 1);
             Assert.AreEqual(capacity, pool.Capacity, "No new debris objects are created.");
             Assert.AreEqual(bottom, brokenId);
             Assert.IsTrue(topBlock.IsAwake, "The block resting on the broken one is handed to physics.");

@@ -1250,6 +1250,54 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!1 &418423440
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 418423442}
+  - component: {fileID: 418423441}
+  m_Layer: 0
+  m_Name: BreakEffects
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &418423441
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 418423440}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1af1a2ac604baa4186394877cba4949, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.BreakEffectsView
+  vfx: {fileID: 11400000, guid: 85a2ec7c916664045a8e7e3c8c5ef59a, type: 2}
+  sound: {fileID: 11400000, guid: 9aa6f33f31e0e8c4a9b16bacef279a61, type: 2}
+  materialKinds: {fileID: 11400000, guid: fe01fe31a9f45214b878d45cf67a398a, type: 2}
+  breakEffectPrefab: {fileID: 3066993525955251901, guid: 3b6edc146d5162b44ba766c565fc3309, type: 3}
+--- !u!4 &418423442
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 418423440}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1834934065}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &600172822
 GameObject:
   m_ObjectHideFlags: 0
@@ -2637,6 +2685,8 @@ MonoBehaviour:
   blastSettings: {fileID: 11400000, guid: 21e2ea297deb08c44bff06dd2d3f103e, type: 2}
   blastController: {fileID: 1834934067}
   blastEffects: {fileID: 1085159326}
+  materialKinds: {fileID: 11400000, guid: fe01fe31a9f45214b878d45cf67a398a, type: 2}
+  breakEffects: {fileID: 418423441}
 --- !u!114 &1834934063
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2684,6 +2734,7 @@ Transform:
   - {fileID: 1666668225}
   - {fileID: 1115331545}
   - {fileID: 1085159327}
+  - {fileID: 418423442}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1834934066

@@ -1,4 +1,5 @@
 using BlastLab.Domain;
+using BlastLab.Simulation;
 using UnityEngine;
 
 namespace BlastLab.Presentation
@@ -23,6 +24,14 @@ namespace BlastLab.Presentation
         [Tooltip("Charges only: abstract power level 1–5, see BlastSettings.")]
         [SerializeField, Range(1, 5)] private int chargePowerLevel = 3;
 
+        [Header("Breaking")]
+        [Tooltip("Physics, dust and sound of the pieces (MaterialKindSettings).")]
+        [SerializeField] private MaterialKind materialKind = MaterialKind.Wood;
+        [Tooltip("How BlastLab ▸ Generate Fracture Sets builds the pieces.")]
+        [SerializeField] private FractureStyle fractureStyle = FractureStyle.Voronoi;
+        [Tooltip("Generated pieces. Empty = simple chunks per grid cell.")]
+        [SerializeField] private FractureSet fracture;
+
         public string Id => id;
         public string DisplayName => displayName;
         public ObjectCategory Category => category;
@@ -31,6 +40,9 @@ namespace BlastLab.Presentation
         public GameObject Prefab => prefab;
         public Sprite Icon => icon;
         public int ChargePowerLevel => chargePowerLevel;
+        public MaterialKind MaterialKind => materialKind;
+        public FractureStyle FractureStyle => fractureStyle;
+        public FractureSet Fracture => fracture;
 
         /// <summary>Game description for the Domain layer. Throws if the data is invalid.</summary>
         public ObjectSpec ToSpec() =>

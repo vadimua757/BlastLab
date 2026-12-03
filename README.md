@@ -24,7 +24,7 @@ Assets/_BlastLab/
 | BlastLab.Presentation | Application, Simulation, Domain, UnityEngine.UI, Unity.InputSystem |
 | BlastLab.Infrastructure | Domain, Application |
 | BlastLab.Core | Domain, Application, Presentation, Simulation (composition root: GameBootstrapper, SandboxBootstrapper, SceneLoader, AppSettings) |
-| BlastLab.Editor (Editor) | — (PlayFromMainMenu: Play з будь-якої сцени стартує з MainMenu) |
+| BlastLab.Editor (Editor) | Domain, Simulation, Presentation (PlayFromMainMenu; FractureGenerator — меню BlastLab ▸ Generate Fracture Sets) |
 | BlastLab.Tests (Editor) | усі модулі |
 | BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation, Simulation |
 
@@ -71,6 +71,8 @@ Assets/_BlastLab/
 - Повернення в **Build** відновлює всі об'єкти з layout і прибирає уламки.
 - У режимі Launch замість інструментів будівництва: **Reset** — той самий запуск ще раз (усе стає як було розставлено, без виходу в Build), **Slow** — сповільнення 0,25× (крок фізики теж зменшується, тож рух плавний), **Pause** — пауза (камеру можна крутити). Повернення в Build або вихід з Sandbox завжди повертає нормальну швидкість.
 - Налаштування — `ScriptableObjects/DestructionSettings.asset` (ігрові значення, не фізичні властивості матеріалів).
+- **Як ламаються предмети (TASK 006B):** кожен предмет має заздалегідь згенерований набір уламків (`ScriptableObjects/Fracture`) — брус розколюється на довгі тріски вздовж волокон, бетонна колона на брили (з «нутром» на зламі), ящик і піддони на дошки, бочка на клепки, обручі й дно, коробка на панелі, мішки цементу розлітаються, сейф втрачає дверцята, металева бочка лишається цілою. Після зміни префаба запустіть **BlastLab ▸ Generate Fracture Sets**.
+- Матеріал предмета (`MaterialKindSettings.asset`: дерево, бетон, метал, картон, сипке) задає тертя й пружність уламків, ігрову щільність (масу), колір пилу й дрібних уламків та звук руйнування (синтезований). Уламки лежать 20 с (пул 300).
 
 ## Прогрес
 Див. `AGENTS.md` (правила роботи) і git log.
@@ -102,3 +104,19 @@ File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application I
 
 - Усі пули створюються на старті сцени (`BoundedPool<T>` в Application), тож вибухи не створюють об'єктів.
 - Unity-модуль **Particle System** (вбудований, `com.unity.modules.particlesystem`) увімкнено в `Packages/manifest.json`.
+
+## Як додати новий об'єкт (без коду)
+1. Покладіть модель (FBX або префаб) у `Assets/_BlastLab/Art/Models/<назва>/`. Якщо в моделі власні текстури — створіть для неї матеріал URP Lit (або вкажіть матеріал у вікні нижче). CC0-джерела додайте в `Art/Textures/CREDITS.md`.
+2. Меню **BlastLab ▸ New Object…**:
+   - **Model** — перетягніть модель; розмір у клітинках (0,5 м) і назва підставляться самі (кнопка **Suggest** — заново).
+   - **Id** — стабільний ідентифікатор (`block_…`, `prop_…`, `charge_…`; малі латинські літери, цифри, `_`). Після релізу не змінювати: він зберігається в сценах.
+   - **Category** — Block / Prop / Charge. Для Charge — **Power level** 1–5 (абстрактний ігровий рівень).
+   - **Durability** (1–5), **Material** (дерево, бетон, метал, картон, сипке — фізика, пил, звук уламків) і **Break style**:
+     *Parts* — модель розлітається на свої частини (одна частина = цілий предмет, як металева бочка);
+     *Planks* — ящик на дошки; *Staves* — бочка на клепки; *Panels* — коробка на панелі;
+     *Voronoi* — уламки процедурних частин з мешами `Box_*`.
+   - **Keep proportions** — вписати без спотворень (вимкнено = розтягнути на весь розмір).
+3. **Create** — інструмент сам створить префаб (pivot унизу по центру, колайдер = розмір), конфіг, запис у каталозі (блоки й пропи — перед зарядами), набір уламків та іконку. Об'єкт одразу з'являється в панелі Sandbox.
+4. Перевірка: **BlastLab ▸ Validate Catalog** (пише проблеми в Console) і Test Runner ▸ EditMode.
+
+Інші команди меню **BlastLab**: **Generate Fracture Sets** (після зміни префабів), **Rebuild Catalog Icons** (після зміни вигляду).

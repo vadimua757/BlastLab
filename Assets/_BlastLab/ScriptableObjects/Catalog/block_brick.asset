@@ -20,3 +20,6 @@ MonoBehaviour:
   prefab: {fileID: 1096241454453041300, guid: b1da248c759c6af4a9bfda5806c40c78, type: 3}
   icon: {fileID: 21300000, guid: c7b4acb576a2429468f887528c0db4a9, type: 3}
   chargePowerLevel: 3
+  materialKind: 0
+  fractureStyle: 2
+  fracture: {fileID: 11400000, guid: adc80c5ba9106dc4fb72a9d84bfaf3cf, type: 2}

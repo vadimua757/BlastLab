@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a109538d379ab7442a91e61fc6687a50, type: 3}
+  m_Name: MaterialKindSettings
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.MaterialKindSettings
+  kinds:
+  - kind: 0
+    physics: {fileID: 13400000, guid: a62370018af218e498af6eab01faece9, type: 2}
+    density: 6
+    dustColor: {r: 0.55, g: 0.46, b: 0.36, a: 0.55}
+    chipColor: {r: 0.5, g: 0.36, b: 0.22, a: 1}
+    dust: 0.3
+    breakClips:
+    - {fileID: 8300000, guid: 67f05e47432b93043b3d861d8606fa48, type: 3}
+    - {fileID: 8300000, guid: 683e6d4297ab46343b34d21dee0aaf20, type: 3}
+    volume: 0.8
+  - kind: 1
+    physics: {fileID: 13400000, guid: 014e497d87a408c4eaf353478668ca6a, type: 2}
+    density: 14
+    dustColor: {r: 0.7, g: 0.69, b: 0.66, a: 0.8}
+    chipColor: {r: 0.55, g: 0.55, b: 0.53, a: 1}
+    dust: 1
+    breakClips:
+    - {fileID: 8300000, guid: c99866f15966beb49b288100b948b63a, type: 3}
+    - {fileID: 8300000, guid: d29fd7d48b113ae4d8730e88b4df467b, type: 3}
+    volume: 0.9
+  - kind: 2
+    physics: {fileID: 13400000, guid: 721a24f6f50bbb547a5b93d4c68e6beb, type: 2}
+    density: 20
+    dustColor: {r: 0.4, g: 0.4, b: 0.42, a: 0.4}
+    chipColor: {r: 1, g: 0.72, b: 0.35, a: 1}
+    dust: 0.1
+    breakClips:
+    - {fileID: 8300000, guid: 3fd8a552883747948909bf654ae6eda9, type: 3}
+    - {fileID: 8300000, guid: ebe671697a14e5b4a8e9c846be63c717, type: 3}
+    volume: 0.85
+  - kind: 3
+    physics: {fileID: 13400000, guid: 75a2338fc1d7dbf4ba3c3a674c4c3de1, type: 2}
+    density: 1.5
+    dustColor: {r: 0.62, g: 0.52, b: 0.4, a: 0.4}
+    chipColor: {r: 0.66, g: 0.5, b: 0.34, a: 1}
+    dust: 0.2
+    breakClips:
+    - {fileID: 8300000, guid: 3120d7dc6648a304e86636a628bf6a8e, type: 3}
+    - {fileID: 8300000, guid: 3fa507ec4f881124989d73f7cdc0f215, type: 3}
+    volume: 0.6
+  - kind: 4
+    physics: {fileID: 13400000, guid: 7a1afc549400e034583bd9dc4ba9d862, type: 2}
+    density: 10
+    dustColor: {r: 0.84, g: 0.82, b: 0.78, a: 0.9}
+    chipColor: {r: 0.75, g: 0.72, b: 0.66, a: 1}
+    dust: 1
+    breakClips:
+    - {fileID: 8300000, guid: 87988cca034f129488f1d6698ac8b3b1, type: 3}
+    - {fileID: 8300000, guid: 0bdf5e7cd8aa52d46954e6328a24f95f, type: 3}
+    volume: 0.8

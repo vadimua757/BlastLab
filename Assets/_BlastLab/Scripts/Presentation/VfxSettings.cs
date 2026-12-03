@@ -15,6 +15,11 @@ namespace BlastLab.Presentation
         [Tooltip("Seconds before an effect is returned to the pool (longest particle must finish by then).")]
         [SerializeField, Min(0.5f)] private float effectLifetime = 3.5f;
 
+        [Tooltip("Break effects (dust, chips) playing at once. More breaks reuse the oldest effect.")]
+        [SerializeField, Range(1, 24)] private int maxBreakEffects = 10;
+        [Tooltip("Break sounds started per frame, so a big collapse does not stack dozens of identical sounds.")]
+        [SerializeField, Range(1, 8)] private int maxBreakSoundsPerFrame = 2;
+
         [Header("Look")]
         [Tooltip("Effect scale per game unit of blast reach (prefab is authored for reach 3).")]
         [SerializeField, Min(0.05f)] private float scalePerReach = 1f / 3f;
@@ -33,6 +38,8 @@ namespace BlastLab.Presentation
 
         public int MaxActiveEffects => maxActiveEffects;
         public float EffectLifetime => effectLifetime;
+        public int MaxBreakEffects => maxBreakEffects;
+        public int MaxBreakSoundsPerFrame => maxBreakSoundsPerFrame;
         public float ScalePerReach => scalePerReach;
         public float FlashLightIntensity => flashLightIntensity;
         public float FlashLightRangeFactor => flashLightRangeFactor;

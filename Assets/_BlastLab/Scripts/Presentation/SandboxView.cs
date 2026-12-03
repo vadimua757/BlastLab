@@ -27,14 +27,18 @@ namespace BlastLab.Presentation
         private DestructionSettings destructionSettings;
         private IntegrityTable integrityTable;
         private DebrisPool debrisPool;
+        private MaterialKindSettings materialKinds;
 
         /// <summary>Raised when a block breaks during launch, with its layout instance id.</summary>
         public event Action<int> BlockBroken;
 
+        /// <summary>Raised when a block breaks: centre, size and material kind (for dust and sound).</summary>
+        public event Action<Vector3, Vector3, MaterialKind> BlockShattered;
+
         public int SpawnedCount => views.Count;
 
         public void Initialize(SandboxBuilder sandboxBuilder, ObjectCatalogConfig catalogConfig, float gridCellSize,
-            DestructionSettings settings, DebrisPool pool)
+            DestructionSettings settings, DebrisPool pool, MaterialKindSettings kinds)
         {
             builder = sandboxBuilder;
             catalog = catalogConfig;
@@ -42,6 +46,7 @@ namespace BlastLab.Presentation
             destructionSettings = settings;
             integrityTable = settings.CreateIntegrityTable();
             debrisPool = pool;
+            materialKinds = kinds;
             if (objectsRoot == null) objectsRoot = transform;
 
             builder.ObjectAdded += Spawn;
@@ -103,8 +108,9 @@ namespace BlastLab.Presentation
                 if (!instance.TryGetComponent<Rigidbody>(out _)) instance.AddComponent<Rigidbody>();
                 var block = instance.AddComponent<DestructibleBlock>();
                 block.Initialize(placed.InstanceId, integrityTable.Create(spec.Durability), spec.Size, cellSize,
-                    debrisPool, destructionSettings);
+                    debrisPool, destructionSettings, config.Fracture, materialKinds.Get(config.MaterialKind));
                 block.Broken += OnBlockBroken;
+                block.Shattered += OnBlockShattered;
                 blocks[placed.InstanceId] = block;
             }
 
@@ -112,6 +118,8 @@ namespace BlastLab.Presentation
         }
 
         private void OnBlockBroken(int instanceId) => BlockBroken?.Invoke(instanceId);
+
+        private void OnBlockShattered(Vector3 center, Vector3 size, MaterialKind kind) => BlockShattered?.Invoke(center, size, kind);
 
         private void OnModeChanged(SandboxMode mode)
         {
@@ -158,6 +166,7 @@ namespace BlastLab.Presentation
             if (blocks.TryGetValue(instanceId, out var block))
             {
                 block.Broken -= OnBlockBroken;
+                block.Shattered -= OnBlockShattered;
                 blocks.Remove(instanceId);
             }
             charges.Remove(instanceId);

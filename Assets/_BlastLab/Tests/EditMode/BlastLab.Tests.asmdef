@@ -9,7 +9,8 @@
         "BlastLab.Application",
         "BlastLab.Simulation",
         "BlastLab.Presentation",
-        "BlastLab.Infrastructure"
+        "BlastLab.Infrastructure",
+        "BlastLab.Editor"
     ],
     "includePlatforms": [
         "Editor"

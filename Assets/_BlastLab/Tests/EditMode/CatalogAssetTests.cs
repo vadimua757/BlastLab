@@ -29,6 +29,29 @@ namespace BlastLab.Tests
         }
 
         [Test]
+        public void EveryBreakableEntry_HasAFractureSet_WithValidPieces()
+        {
+            var kinds = AssetDatabase.LoadAssetAtPath<MaterialKindSettings>("Assets/_BlastLab/ScriptableObjects/MaterialKindSettings.asset");
+            Assert.IsNotNull(kinds, "MaterialKindSettings asset is missing.");
+
+            foreach (var config in LoadCatalog().Objects.Where(c => c.Category != ObjectCategory.Charge))
+            {
+                Assert.IsTrue(kinds.Has(config.MaterialKind), $"{config.Id}: no settings for {config.MaterialKind}.");
+                Assert.IsNotNull(config.Fracture, $"{config.Id}: run BlastLab ▸ Generate Fracture Sets.");
+                Assert.Greater(config.Fracture.Fragments.Count, 0, $"{config.Id}: fracture set is empty.");
+
+                foreach (var fragment in config.Fracture.Fragments)
+                {
+                    Assert.IsNotNull(fragment.mesh, $"{config.Id}: piece without a mesh.");
+                    Assert.IsNotNull(fragment.materials, $"{config.Id}: piece without materials.");
+                    Assert.IsTrue(fragment.materials.All(m => m != null), $"{config.Id}: piece with an empty material slot.");
+                    Assert.Greater(fragment.colliderSize.sqrMagnitude, 0f, $"{config.Id}: piece without a collider size.");
+                    Assert.Greater(fragment.volume, 0f, $"{config.Id}: piece without volume.");
+                }
+            }
+        }
+
+        [Test]
         public void EveryEntry_HasAnIcon()
         {
             foreach (var config in LoadCatalog().Objects)

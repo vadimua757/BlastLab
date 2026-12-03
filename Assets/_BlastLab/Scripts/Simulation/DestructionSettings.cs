@@ -25,14 +25,14 @@ namespace BlastLab.Simulation
 
         [Header("Debris")]
         [Tooltip("Chunks prepared at scene start. When all are in use, the oldest chunk is reused.")]
-        [SerializeField, Min(8)] private int debrisCapacity = 240;
+        [SerializeField, Min(8)] private int debrisCapacity = 300;
         [Tooltip("Chunk size relative to a grid cell (slightly smaller leaves visible gaps).")]
         [SerializeField, Range(0.5f, 1f)] private float debrisScale = 0.9f;
         [Tooltip("Random spread speed given to chunks when a block breaks (m/s).")]
         [SerializeField, Min(0f)] private float debrisScatter = 1.5f;
-        [SerializeField, Min(0.5f)] private float debrisLifetime = 6f;
+        [SerializeField, Min(0.5f)] private float debrisLifetime = 20f;
         [Tooltip("Time over which a chunk shrinks away at the end of its life.")]
-        [SerializeField, Min(0.05f)] private float debrisFadeTime = 0.6f;
+        [SerializeField, Min(0.05f)] private float debrisFadeTime = 1f;
 
         public float ImpactDamageThreshold => impactDamageThreshold;
         public float ImpactDamagePerImpulse => impactDamagePerImpulse;

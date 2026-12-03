@@ -28,21 +28,31 @@ namespace BlastLab.Presentation
         private DebrisPool debrisPool;
         private DestructionSettings settings;
         private Material debrisMaterial;
+        private FractureSet fracture;
+        private MaterialKindSettings.Kind kind;
         private Rigidbody body;
         private bool launchActive;
 
         /// <summary>Raised once when the block breaks. Carries the layout instance id (for challenges).</summary>
         public event Action<int> Broken;
 
+        /// <summary>Raised when the block breaks, for dust and sound: centre, size (world units) and material kind.</summary>
+        public event Action<Vector3, Vector3, MaterialKind> Shattered;
+
         public int InstanceId { get; private set; }
         public BlockIntegrity Integrity => integrity;
         public bool IsBroken => integrity != null && integrity.IsBroken;
+
+        /// <summary>How many debris pieces this block breaks into.</summary>
+        public int PieceCount => fracture != null && fracture.Fragments.Count > 0
+            ? fracture.Fragments.Count
+            : Mathf.Min(MaxChunks, size.X * size.Y * size.Z);
 
         /// <summary>True while physics moves the block (it was hit or lost its support).</summary>
         public bool IsAwake => body != null && !body.isKinematic;
 
         public void Initialize(int instanceId, BlockIntegrity blockIntegrity, GridVector unrotatedSize, float gridCellSize,
-            DebrisPool pool, DestructionSettings destructionSettings)
+            DebrisPool pool, DestructionSettings destructionSettings, FractureSet fractureSet, MaterialKindSettings.Kind kindSettings)
         {
             InstanceId = instanceId;
             integrity = blockIntegrity;
@@ -50,6 +60,8 @@ namespace BlastLab.Presentation
             cellSize = gridCellSize;
             debrisPool = pool;
             settings = destructionSettings;
+            fracture = fractureSet;
+            kind = kindSettings;
 
             var visual = GetComponentInChildren<Renderer>();
             debrisMaterial = visual != null ? visual.sharedMaterial : null;
@@ -122,6 +134,7 @@ namespace BlastLab.Presentation
             gameObject.SetActive(false);
             ProcessWakeQueue();
             Broken?.Invoke(InstanceId);
+            Shattered?.Invoke(BreakCenter, new Vector3(size.X, size.Y, size.Z) * cellSize, kind.kind);
         }
 
         private void OnCollisionEnter(Collision collision)
@@ -135,9 +148,17 @@ namespace BlastLab.Presentation
             if (damage > 0f) ApplyDamage(damage);
         }
 
+        private Vector3 BreakCenter => transform.TransformPoint(new Vector3(0f, size.Y * cellSize * 0.5f, 0f));
+
         private void SpawnDebris()
         {
-            if (debrisPool == null || debrisMaterial == null) return;
+            if (debrisPool == null) return;
+            if (fracture != null && fracture.Fragments.Count > 0)
+            {
+                SpawnFragments();
+                return;
+            }
+            if (debrisMaterial == null) return;
 
             var count = DebrisLayout.FillCellCenters(size, cellSize, ChunkBuffer);
             var chunkSize = cellSize * settings.DebrisScale;
@@ -150,6 +171,28 @@ namespace BlastLab.Presentation
                 var outward = (position - center).normalized;
                 var scatter = (outward + UnityEngine.Random.insideUnitSphere * 0.5f) * settings.DebrisScatter;
                 debrisPool.Spawn(position, transform.rotation, chunkSize, debrisMaterial, velocity + scatter);
+            }
+        }
+
+        // Pre-made pieces of this object, each pushed out from the centre a little (lighter pieces fly further later,
+        // when the blast push is applied as a speed change to everything that moves).
+        private void SpawnFragments()
+        {
+            var fragments = fracture.Fragments;
+            var velocity = body.isKinematic ? Vector3.zero : body.linearVelocity;
+            var angular = body.isKinematic ? Vector3.zero : body.angularVelocity;
+            var center = BreakCenter;
+            var scatter = settings.DebrisScatter;
+
+            for (var i = 0; i < fragments.Count; i++)
+            {
+                var fragment = fragments[i];
+                var position = transform.TransformPoint(fragment.localPosition);
+                var outward = position - center;
+                outward = outward.sqrMagnitude > 1e-6f ? outward.normalized : UnityEngine.Random.onUnitSphere;
+                var push = (outward + UnityEngine.Random.insideUnitSphere * 0.3f) * (scatter * 0.5f);
+                debrisPool.SpawnFragment(fragment, transform, velocity + push, angular + UnityEngine.Random.insideUnitSphere * 2f,
+                    kind.physics, kind.density);
             }
         }
 

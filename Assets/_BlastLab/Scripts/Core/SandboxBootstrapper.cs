@@ -23,6 +23,8 @@ namespace BlastLab.Core
         [SerializeField] private BlastSettings blastSettings;
         [SerializeField] private BlastController blastController;
         [SerializeField] private BlastEffectsView blastEffects;
+        [SerializeField] private MaterialKindSettings materialKinds;
+        [SerializeField] private BreakEffectsView breakEffects;
 
         /// <summary>The sandbox editing service, created on Awake.</summary>
         public SandboxBuilder Builder { get; private set; }
@@ -34,7 +36,8 @@ namespace BlastLab.Core
         {
             if (catalog == null || placementSettings == null || sandboxView == null || placementController == null ||
                 buildPanel == null || destructionSettings == null || debrisPool == null || launchTap == null ||
-                blastSettings == null || blastController == null || blastEffects == null)
+                blastSettings == null || blastController == null || blastEffects == null ||
+                materialKinds == null || breakEffects == null)
             {
                 Debug.LogError("SandboxBootstrapper: a reference is not assigned.", this);
                 enabled = false;
@@ -47,7 +50,7 @@ namespace BlastLab.Core
 
             var cellSize = placementSettings.CellSize;
             debrisPool.Initialize(destructionSettings);
-            sandboxView.Initialize(Builder, catalog, cellSize, destructionSettings, debrisPool);
+            sandboxView.Initialize(Builder, catalog, cellSize, destructionSettings, debrisPool, materialKinds);
             placementController.Initialize(Builder, sandboxView, catalog, cellSize);
             // Time.timeScale is global: always return to normal speed when leaving launch or the scene.
             TimeControl = new TimeController(new UnityTimeTarget(), Time.fixedDeltaTime);
@@ -57,6 +60,7 @@ namespace BlastLab.Core
             blastController.Initialize(Builder, blastSettings);
             launchTap.Initialize(Builder, blastController);
             blastEffects.Initialize(blastController, Builder);
+            breakEffects.Initialize(sandboxView, Builder);
         }
 
         private void OnDestroy()

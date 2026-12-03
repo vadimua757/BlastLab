@@ -22,8 +22,8 @@ MonoBehaviour:
   impactDamagePerImpulse: 4
   wakeSpeed: 1.5
   massPerCell: 1
-  debrisCapacity: 240
+  debrisCapacity: 300
   debrisScale: 0.9
   debrisScatter: 1.5
-  debrisLifetime: 6
-  debrisFadeTime: 0.6
+  debrisLifetime: 20
+  debrisFadeTime: 1
