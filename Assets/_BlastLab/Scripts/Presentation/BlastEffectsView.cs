@@ -22,6 +22,7 @@ namespace BlastLab.Presentation
         private BlastController blasts;
         private SandboxBuilder builder;
         private float nextHapticTime;
+        private bool playerHaptics = true;
 
         public int ActiveEffectCount => effects?.ActiveCount ?? 0;
         public int CreatedEffectCount => effects?.CreatedCount ?? 0;
@@ -29,6 +30,9 @@ namespace BlastLab.Presentation
         public int CreatedVoiceCount => voices?.CreatedCount ?? 0;
         public int EffectBudget => vfx.MaxActiveEffects;
         public int VoiceBudget => sound.MaxVoices;
+
+        /// <summary>The player's vibration setting; vibration also needs to be enabled in <see cref="VfxSettings"/>.</summary>
+        public void SetHapticsEnabled(bool enabled) => playerHaptics = enabled;
 
         public void Initialize(BlastController blastController, SandboxBuilder sandboxBuilder)
         {
@@ -88,7 +92,7 @@ namespace BlastLab.Presentation
 
         private void Vibrate()
         {
-            if (!vfx.HapticsEnabled || Time.unscaledTime < nextHapticTime) return;
+            if (!vfx.HapticsEnabled || !playerHaptics || Time.unscaledTime < nextHapticTime) return;
             nextHapticTime = Time.unscaledTime + vfx.HapticCooldown;
 #if UNITY_ANDROID && !UNITY_EDITOR
             Handheld.Vibrate();

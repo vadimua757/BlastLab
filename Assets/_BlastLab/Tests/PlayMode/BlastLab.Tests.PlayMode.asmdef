@@ -8,7 +8,8 @@
         "BlastLab.Application",
         "BlastLab.Domain",
         "BlastLab.Presentation",
-        "BlastLab.Simulation"
+        "BlastLab.Simulation",
+        "BlastLab.Infrastructure"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

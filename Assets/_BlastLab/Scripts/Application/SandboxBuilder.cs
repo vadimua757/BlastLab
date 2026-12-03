@@ -55,6 +55,43 @@ namespace BlastLab.Application
             HistoryChanged?.Invoke();
         }
 
+        /// <summary>
+        /// Replaces everything with the given objects (loading a save). Each object is checked against the current
+        /// rules: unknown ids, overlaps, out-of-bounds or duplicate instance ids are left out. Instance ids and
+        /// challenge targets are kept. Clears undo/redo. Build mode only. Returns how many objects were left out.
+        /// </summary>
+        public int ReplaceLayout(IEnumerable<PlacedObject> objects)
+        {
+            if (objects == null) throw new ArgumentNullException(nameof(objects));
+            if (Mode != SandboxMode.Build) throw new InvalidOperationException("Layouts can only be replaced in build mode.");
+
+            for (var i = Layout.Count - 1; i >= 0; i--)
+            {
+                var id = Layout.Objects[i].InstanceId;
+                Layout.Remove(id, out _);
+                ObjectRemoved?.Invoke(id);
+            }
+            Layout.Clear();
+            undoStack.Clear();
+            redoStack.Clear();
+
+            var skipped = 0;
+            foreach (var placed in objects)
+            {
+                if (placed.InstanceId < 1 || Layout.TryGet(placed.InstanceId, out _) ||
+                    rules.CanPlace(Layout, placed.ObjectId, placed.Position, placed.Rotation) != PlacementResult.Ok)
+                {
+                    skipped++;
+                    continue;
+                }
+                Layout.Add(placed);
+                ObjectAdded?.Invoke(placed);
+            }
+
+            HistoryChanged?.Invoke();
+            return skipped;
+        }
+
         /// <summary>Starts the launch over from the placed layout. Only in launch mode; returns false otherwise.</summary>
         public bool RestartLaunch()
         {

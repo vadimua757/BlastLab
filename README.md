@@ -23,10 +23,10 @@ Assets/_BlastLab/
 | BlastLab.Simulation | Domain |
 | BlastLab.Presentation | Application, Simulation, Domain, UnityEngine.UI, Unity.InputSystem |
 | BlastLab.Infrastructure | Domain, Application |
-| BlastLab.Core | Domain, Application, Presentation, Simulation (composition root: GameBootstrapper, SandboxBootstrapper, SceneLoader, AppSettings) |
+| BlastLab.Core | Domain, Application, Presentation, Simulation, Infrastructure (composition root: GameBootstrapper, SandboxBootstrapper, SceneLoader, AppSettings, SavePaths, PreferencesApplier) |
 | BlastLab.Editor (Editor) | Domain, Simulation, Presentation (PlayFromMainMenu; FractureGenerator — меню BlastLab ▸ Generate Fracture Sets) |
 | BlastLab.Tests (Editor) | усі модулі |
-| BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation, Simulation |
+| BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation, Simulation, Infrastructure |
 
 
 ## Запуск
@@ -126,3 +126,11 @@ File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application I
 - Небо — HDRI (Poly Haven, CC0): воно ж дає відбиття, навколишнє світло й туман; напрямок сонця обчислюється з найяскравішої точки HDRI.
 - Усе будує **BlastLab ▸ Build Quarry Environment** (`Scripts/Editor/QuarryEnvironmentBuilder.cs`): параметри (радіус і висота терас, кількість валунів, розмір майданчика) — константи на початку файлу; повторний запуск замінює об'єкт `Environment` у Sandbox.
 - Бюджет: кілька тисяч трикутників, без додаткових джерел світла.
+
+## Збереження і налаштування (TASK 010)
+- **Sandbox ▸ Saves** (лише в режимі Build): три слоти з мініатюрою, кількістю об'єктів і часом. *Save* перезаписує слот, *Load* замінює сцену (історія Undo очищається), *Delete* очищає слот.
+- Файли: `Application.persistentDataPath/saves/slot_N.json` (+ `slot_N.png`), налаштування — `settings.json` там само.
+- Запис атомарний: спершу `*.tmp`, потім заміна; попередня версія лишається як `*.bak`. Пошкоджений файл не валить гру: читається `.bak`, а якщо й він непридатний — слот позначено «Damaged».
+- Формат має `formatVersion`. Змінюючи формат: збільшити `JsonLayoutRepository.CurrentFormatVersion` і зареєструвати крок у `SaveMigrator` (JSON версії N → N + 1). Файл новішої версії не завантажується й не перезаписується.
+- Об'єкти, яких уже немає в каталозі або які не проходять правила розміщення, пропускаються (гравець бачить кількість).
+- **Головне меню ▸ Settings:** якість графіки (PC / Mobile), гучність, вібрація, чутливість камери (0.5–2). Застосовуються одразу, на диск — при закритті вікна. Перший запуск зберігає рівень якості платформи (на Android — Mobile).

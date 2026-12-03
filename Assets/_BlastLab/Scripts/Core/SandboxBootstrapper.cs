@@ -1,5 +1,6 @@
 using BlastLab.Application;
 using BlastLab.Domain;
+using BlastLab.Infrastructure;
 using BlastLab.Presentation;
 using BlastLab.Simulation;
 using UnityEngine;
@@ -25,9 +26,14 @@ namespace BlastLab.Core
         [SerializeField] private BlastEffectsView blastEffects;
         [SerializeField] private MaterialKindSettings materialKinds;
         [SerializeField] private BreakEffectsView breakEffects;
+        [SerializeField] private CameraRigController cameraRig;
+        [SerializeField] private SaveLoadPanelView saveLoadPanel;
 
         /// <summary>The sandbox editing service, created on Awake.</summary>
         public SandboxBuilder Builder { get; private set; }
+
+        /// <summary>Save slots for the layout, created on Awake.</summary>
+        public LayoutSaveService Saves { get; private set; }
 
         /// <summary>Slow motion and pause, created on Awake.</summary>
         public TimeController TimeControl { get; private set; }
@@ -37,7 +43,7 @@ namespace BlastLab.Core
             if (catalog == null || placementSettings == null || sandboxView == null || placementController == null ||
                 buildPanel == null || destructionSettings == null || debrisPool == null || launchTap == null ||
                 blastSettings == null || blastController == null || blastEffects == null ||
-                materialKinds == null || breakEffects == null)
+                materialKinds == null || breakEffects == null || cameraRig == null || saveLoadPanel == null)
             {
                 Debug.LogError("SandboxBootstrapper: a reference is not assigned.", this);
                 enabled = false;
@@ -61,6 +67,14 @@ namespace BlastLab.Core
             launchTap.Initialize(Builder, blastController);
             blastEffects.Initialize(blastController, Builder);
             breakEffects.Initialize(sandboxView, Builder);
+
+            // Settings are changed only in the main menu, so reading them on scene load is enough.
+            var preferences = new JsonPreferencesRepository(SavePaths.PreferencesFile, PreferencesApplier.PlatformDefaults()).Load();
+            blastEffects.SetHapticsEnabled(preferences.Haptics);
+            cameraRig.Sensitivity = preferences.CameraSensitivity;
+
+            Saves = new LayoutSaveService(Builder, new JsonLayoutRepository(SavePaths.LayoutFolder, SavePaths.LayoutSlots));
+            saveLoadPanel.Initialize(Saves, Builder);
         }
 
         private void OnDestroy()

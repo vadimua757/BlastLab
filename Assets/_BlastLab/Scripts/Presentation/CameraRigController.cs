@@ -20,6 +20,7 @@ namespace BlastLab.Presentation
         private const float ShakeDecayPerSecond = 1.6f;
 
         private float trauma;
+        private float sensitivity = 1f;
 
         [SerializeField] private CameraSettings settings;
 
@@ -33,6 +34,13 @@ namespace BlastLab.Presentation
 
         /// <summary>Current camera state, for debugging and future systems.</summary>
         public OrbitCamera Orbit => orbit;
+
+        /// <summary>Player setting that scales turning and panning speed (1 = as in <see cref="CameraSettings"/>).</summary>
+        public float Sensitivity
+        {
+            get => sensitivity;
+            set => sensitivity = Mathf.Max(0.1f, value);
+        }
 
         private void Awake()
         {
@@ -134,7 +142,7 @@ namespace BlastLab.Presentation
 
         private void RotateBy(Vector2 screenDelta, float deltaTime)
         {
-            var degreesPerPixel = settings.RotateDegreesPerScreen / Mathf.Max(1, Screen.height);
+            var degreesPerPixel = settings.RotateDegreesPerScreen * sensitivity / Mathf.Max(1, Screen.height);
             var deltaYaw = screenDelta.x * degreesPerPixel;
             var deltaPitch = -screenDelta.y * degreesPerPixel;
 
@@ -151,7 +159,7 @@ namespace BlastLab.Presentation
         private void PanBy(Vector2 screenDelta)
         {
             // "Grab the ground": the target moves against the finger, scaled so the ground keeps up at the target's distance.
-            var unitsPerPixel = orbit.Distance * settings.PanSpeed / Mathf.Max(1, Screen.height);
+            var unitsPerPixel = orbit.Distance * settings.PanSpeed * sensitivity / Mathf.Max(1, Screen.height);
             orbit.Pan(-screenDelta.x * unitsPerPixel, -screenDelta.y * unitsPerPixel);
         }
 

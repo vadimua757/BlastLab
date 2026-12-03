@@ -128,25 +128,31 @@ namespace BlastLab.Editor
                 }
             }
 
-            // UVs in metres: u = distance along each ring, rescaled so a whole number of texture tiles fits the
-            // ring (the seam matches); v = distance up the profile.
+            // UVs in metres: v = distance up the profile; u = distance around the pit, the SAME for every ring of a
+            // segment. (A separate u per ring sheared the texture across each slope: rings have different lengths,
+            // so their u drifted apart further round the pit and the rock looked smeared.) u follows one reference
+            // ring, the average of the wall rings, rescaled to a whole number of tiles so the seam matches.
             const float tile = WallTextureTile;
-            var ringLength = new float[rings];
-            for (var p = 0; p < rings; p++)
-                for (var s = 0; s < WallSegments; s++)
-                    ringLength[p] += Vector3.Distance(positions[s, p], positions[s + 1, p]);
+            var wallRings = rings - 1; // the outer rim edge is far away and flat: leave it out of the average
+            var arcAt = new float[WallSegments + 1];
+            for (var s = 1; s <= WallSegments; s++)
+            {
+                var step = 0f;
+                for (var p = 0; p < wallRings; p++) step += Vector3.Distance(positions[s - 1, p], positions[s, p]);
+                arcAt[s] = arcAt[s - 1] + step / wallRings;
+            }
+            var referenceLength = arcAt[WallSegments];
+            var tiles = Mathf.Max(1f, Mathf.Round(referenceLength / tile));
 
-            var arc = new float[rings];
             for (var s = 0; s <= WallSegments; s++)
             {
+                var u = arcAt[s] / referenceLength * tiles * tile;
                 var along = 0f;
                 for (var p = 0; p < rings; p++)
                 {
-                    if (s > 0) arc[p] += Vector3.Distance(positions[s - 1, p], positions[s, p]);
                     if (p > 0) along += Vector3.Distance(positions[s, p - 1], positions[s, p]);
-                    var tiles = Mathf.Max(1f, Mathf.Round(ringLength[p] / tile));
                     vertices.Add(positions[s, p]);
-                    uvs.Add(new Vector2(arc[p] / ringLength[p] * tiles * tile, along));
+                    uvs.Add(new Vector2(u, along));
                 }
             }
 

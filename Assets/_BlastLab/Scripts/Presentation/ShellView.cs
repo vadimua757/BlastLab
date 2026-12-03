@@ -16,6 +16,7 @@ namespace BlastLab.Presentation
         [SerializeField] private Camera menuCamera;
         [SerializeField] private Button playButton;
         [SerializeField] private Button backButton;
+        [SerializeField] private SettingsPanelView settingsPanel;
 
         private GameFlow flow;
 
@@ -42,6 +43,12 @@ namespace BlastLab.Presentation
             // On Android the system back button arrives as the Escape key.
             var keyboard = Keyboard.current;
             if (flow == null || keyboard == null || !keyboard.escapeKey.wasPressedThisFrame) return;
+
+            if (settingsPanel != null && settingsPanel.IsOpen)
+            {
+                settingsPanel.Close();
+                return;
+            }
 
             if (!flow.HandleBack())
                 UnityEngine.Application.Quit();
