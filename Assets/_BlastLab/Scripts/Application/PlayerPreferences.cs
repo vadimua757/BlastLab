@@ -8,16 +8,24 @@ namespace BlastLab.Application
         public const float MinSensitivity = 0.5f;
         public const float MaxSensitivity = 2f;
 
-        public PlayerPreferences(bool highQuality = true, float volume = 0.8f, bool haptics = true, float cameraSensitivity = 1f)
+        public PlayerPreferences(string quality = QualityLevels.Auto, float volume = 0.8f, bool haptics = true,
+            float cameraSensitivity = 1f, string detectedQuality = null)
         {
-            HighQuality = highQuality;
+            Quality = string.IsNullOrEmpty(quality) ? QualityLevels.Auto : quality;
             Volume = Clamp(volume, 0f, 1f);
             Haptics = haptics;
             CameraSensitivity = Clamp(cameraSensitivity, MinSensitivity, MaxSensitivity);
+            DetectedQuality = string.IsNullOrEmpty(detectedQuality) ? null : detectedQuality;
         }
 
-        /// <summary>True = the higher quality level (PC/High), false = the phone-friendly one.</summary>
-        public bool HighQuality { get; }
+        /// <summary>Graphics quality: <see cref="QualityLevels.Auto"/> or the name of a quality level.</summary>
+        public string Quality { get; }
+
+        /// <summary>True when the game picks the quality level itself.</summary>
+        public bool IsAutoQuality => Quality == QualityLevels.Auto;
+
+        /// <summary>The level Auto settled on for this device (it only ever steps down), or null if it has not changed yet.</summary>
+        public string DetectedQuality { get; }
 
         /// <summary>Master volume 0..1.</summary>
         public float Volume { get; }
@@ -28,8 +36,10 @@ namespace BlastLab.Application
         /// <summary>Camera turn/pan speed multiplier, 0.5..2.</summary>
         public float CameraSensitivity { get; }
 
-        public PlayerPreferences With(bool? highQuality = null, float? volume = null, bool? haptics = null, float? cameraSensitivity = null) =>
-            new PlayerPreferences(highQuality ?? HighQuality, volume ?? Volume, haptics ?? Haptics, cameraSensitivity ?? CameraSensitivity);
+        public PlayerPreferences With(string quality = null, float? volume = null, bool? haptics = null,
+            float? cameraSensitivity = null, string detectedQuality = null) =>
+            new PlayerPreferences(quality ?? Quality, volume ?? Volume, haptics ?? Haptics,
+                cameraSensitivity ?? CameraSensitivity, detectedQuality ?? DetectedQuality);
 
         private static float Clamp(float value, float min, float max) =>
             float.IsNaN(value) ? min : Math.Max(min, Math.Min(max, value));

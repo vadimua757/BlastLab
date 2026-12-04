@@ -35,7 +35,8 @@ namespace BlastLab.Core
             var preferencesRepository = new JsonPreferencesRepository(SavePaths.PreferencesFile, PreferencesApplier.PlatformDefaults());
             var preferences = preferencesRepository.Load();
             PreferencesApplier.ApplyGlobal(preferences);
-            settingsPanel.Initialize(preferencesRepository, preferences, PreferencesApplier.ApplyGlobal);
+            settingsPanel.Initialize(preferencesRepository, preferences, PreferencesApplier.ApplyGlobal,
+                UnityEngine.QualitySettings.names, PreferencesApplier.ResolveQuality);
 
             var states = new GameStateMachine();
             states.StateChanged += (from, to) => Debug.Log($"GameState: {from} -> {to}");

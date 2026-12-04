@@ -295,8 +295,8 @@ namespace BlastLab.Tests
         [Test]
         public void Preferences_MissingFile_GivesDefaults()
         {
-            var prefs = new JsonPreferencesRepository(Path.Combine(folder, "settings.json"), new PlayerPreferences(highQuality: false)).Load();
-            Assert.IsFalse(prefs.HighQuality);
+            var prefs = new JsonPreferencesRepository(Path.Combine(folder, "settings.json"), new PlayerPreferences(quality: "Low")).Load();
+            Assert.AreEqual("Low", prefs.Quality);
             Assert.AreEqual(0.8f, prefs.Volume, 1e-5f);
             Assert.IsTrue(prefs.Haptics);
         }
@@ -306,10 +306,11 @@ namespace BlastLab.Tests
         {
             var path = Path.Combine(folder, "settings.json");
             var store = new JsonPreferencesRepository(path);
-            Assert.IsTrue(store.TrySave(new PlayerPreferences(false, 0.25f, false, 1.5f), out var error), error);
+            Assert.IsTrue(store.TrySave(new PlayerPreferences("High", 0.25f, false, 1.5f, "Medium"), out var error), error);
 
             var loaded = new JsonPreferencesRepository(path).Load();
-            Assert.IsFalse(loaded.HighQuality);
+            Assert.AreEqual("High", loaded.Quality);
+            Assert.AreEqual("Medium", loaded.DetectedQuality);
             Assert.AreEqual(0.25f, loaded.Volume, 1e-5f);
             Assert.IsFalse(loaded.Haptics);
             Assert.AreEqual(1.5f, loaded.CameraSensitivity, 1e-5f);
@@ -330,11 +331,25 @@ namespace BlastLab.Tests
         }
 
         [Test]
+        public void Preferences_Version1File_LoadsAsAutoQuality()
+        {
+            var path = Path.Combine(folder, "settings.json");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(path, "{\"formatVersion\":1,\"highQuality\":true,\"volume\":0.5,\"haptics\":false,\"cameraSensitivity\":1.2}");
+
+            var loaded = new JsonPreferencesRepository(path).Load();
+            Assert.IsTrue(loaded.IsAutoQuality);
+            Assert.AreEqual(0.5f, loaded.Volume, 1e-5f);
+            Assert.IsFalse(loaded.Haptics);
+        }
+
+        [Test]
         public void Preferences_With_ChangesOnlyGivenValues()
         {
             var changed = new PlayerPreferences().With(volume: 0.1f);
             Assert.AreEqual(0.1f, changed.Volume, 1e-5f);
-            Assert.IsTrue(changed.HighQuality);
+            Assert.IsTrue(changed.IsAutoQuality);
+            Assert.IsNull(changed.DetectedQuality);
             Assert.AreEqual(1f, changed.CameraSensitivity, 1e-5f);
         }
     }

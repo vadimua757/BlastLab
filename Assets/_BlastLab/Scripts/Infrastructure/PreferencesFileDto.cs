@@ -7,7 +7,8 @@ namespace BlastLab.Infrastructure
     public sealed class PreferencesFileDto
     {
         public int formatVersion;
-        public bool highQuality;
+        public string quality;
+        public string detectedQuality;
         public float volume;
         public bool haptics;
         public float cameraSensitivity;

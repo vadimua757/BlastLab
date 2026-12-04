@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BlastLab.Application;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,7 +15,8 @@ namespace BlastLab.Presentation
         [SerializeField] private Button openButton;
         [SerializeField] private GameObject window;
         [SerializeField] private Button closeButton;
-        [SerializeField] private Toggle highQualityToggle;
+        [SerializeField] private Button qualityButton;
+        [SerializeField] private Text qualityLabel;
         [SerializeField] private Slider volumeSlider;
         [SerializeField] private Toggle hapticsToggle;
         [SerializeField] private Slider sensitivitySlider;
@@ -22,14 +24,21 @@ namespace BlastLab.Presentation
 
         private IPreferencesRepository repository;
         private Action<PlayerPreferences> apply;
+        private IReadOnlyList<string> qualityLevels;
+        private Func<PlayerPreferences, string> resolveQuality;
         private bool refreshing;
 
         public PlayerPreferences Current { get; private set; }
 
         public bool IsOpen => window != null && window.activeSelf;
 
-        public void Initialize(IPreferencesRepository preferencesRepository, PlayerPreferences current, Action<PlayerPreferences> applyPreferences)
+        /// <param name="levels">Quality levels of this build, cheapest first.</param>
+        /// <param name="resolve">Which level a setting gives (shows what Auto uses).</param>
+        public void Initialize(IPreferencesRepository preferencesRepository, PlayerPreferences current, Action<PlayerPreferences> applyPreferences,
+            IReadOnlyList<string> levels, Func<PlayerPreferences, string> resolve)
         {
+            qualityLevels = levels ?? Array.Empty<string>();
+            resolveQuality = resolve;
             repository = preferencesRepository;
             Current = current;
             apply = applyPreferences;
@@ -41,7 +50,7 @@ namespace BlastLab.Presentation
 
             openButton.onClick.AddListener(Open);
             closeButton.onClick.AddListener(Close);
-            highQualityToggle.onValueChanged.AddListener(OnToggleChanged);
+            qualityButton.onClick.AddListener(NextQuality);
             hapticsToggle.onValueChanged.AddListener(OnToggleChanged);
             volumeSlider.onValueChanged.AddListener(OnSliderChanged);
             sensitivitySlider.onValueChanged.AddListener(OnSliderChanged);
@@ -54,7 +63,7 @@ namespace BlastLab.Presentation
             if (repository == null) return;
             openButton.onClick.RemoveListener(Open);
             closeButton.onClick.RemoveListener(Close);
-            highQualityToggle.onValueChanged.RemoveAllListeners();
+            qualityButton.onClick.RemoveListener(NextQuality);
             hapticsToggle.onValueChanged.RemoveAllListeners();
             volumeSlider.onValueChanged.RemoveAllListeners();
             sensitivitySlider.onValueChanged.RemoveAllListeners();
@@ -62,8 +71,9 @@ namespace BlastLab.Presentation
 
         public void Open()
         {
+            Current = repository.Load(); // Auto quality may have saved a new level while the sandbox was open
             refreshing = true;
-            highQualityToggle.isOn = Current.HighQuality;
+            RefreshQualityLabel();
             volumeSlider.value = Current.Volume;
             hapticsToggle.isOn = Current.Haptics;
             sensitivitySlider.value = Current.CameraSensitivity;
@@ -83,6 +93,19 @@ namespace BlastLab.Presentation
             window.SetActive(false);
         }
 
+        private void NextQuality()
+        {
+            Current = Current.With(quality: QualityLevels.NextChoice(qualityLevels, Current.Quality));
+            apply?.Invoke(Current);
+            RefreshQualityLabel();
+        }
+
+        private void RefreshQualityLabel()
+        {
+            var resolved = resolveQuality != null ? resolveQuality(Current) : null;
+            qualityLabel.text = Current.IsAutoQuality && resolved != null ? $"Auto ({resolved})" : Current.Quality;
+        }
+
         private void OnToggleChanged(bool _) => OnControlChanged();
 
         private void OnSliderChanged(float _) => OnControlChanged();
@@ -90,7 +113,7 @@ namespace BlastLab.Presentation
         private void OnControlChanged()
         {
             if (refreshing) return;
-            Current = new PlayerPreferences(highQualityToggle.isOn, volumeSlider.value, hapticsToggle.isOn, sensitivitySlider.value);
+            Current = Current.With(volume: volumeSlider.value, haptics: hapticsToggle.isOn, cameraSensitivity: sensitivitySlider.value);
             apply?.Invoke(Current);
         }
     }

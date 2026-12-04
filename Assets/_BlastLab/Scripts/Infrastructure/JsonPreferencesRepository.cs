@@ -11,7 +11,7 @@ namespace BlastLab.Infrastructure
     /// </summary>
     public sealed class JsonPreferencesRepository : IPreferencesRepository
     {
-        public const int CurrentFormatVersion = 1;
+        public const int CurrentFormatVersion = 2; // 2: quality level name + Auto (v1 had a high-quality flag; it loads as Auto)
 
         private readonly string path;
 
@@ -34,7 +34,8 @@ namespace BlastLab.Infrastructure
             var dto = new PreferencesFileDto
             {
                 formatVersion = CurrentFormatVersion,
-                highQuality = preferences.HighQuality,
+                quality = preferences.Quality,
+                detectedQuality = preferences.DetectedQuality,
                 volume = preferences.Volume,
                 haptics = preferences.Haptics,
                 cameraSensitivity = preferences.CameraSensitivity,
@@ -61,7 +62,7 @@ namespace BlastLab.Infrastructure
                 if (json == null) return false;
                 var dto = JsonUtility.FromJson<PreferencesFileDto>(json);
                 if (dto == null || dto.formatVersion < 1 || dto.formatVersion > CurrentFormatVersion) return false;
-                preferences = new PlayerPreferences(dto.highQuality, dto.volume, dto.haptics, dto.cameraSensitivity);
+                preferences = new PlayerPreferences(dto.quality, dto.volume, dto.haptics, dto.cameraSensitivity, dto.detectedQuality);
                 return true;
             }
             catch (Exception e) when (e is ArgumentException || e is IOException || e is UnauthorizedAccessException)

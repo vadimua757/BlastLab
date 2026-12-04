@@ -84,6 +84,21 @@ CLI: `Unity.exe -batchmode -nographics -projectPath <path> -runTests -testPlatfo
 ## Збірка Android
 File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application ID: `com.blastlab.sandbox`, орієнтація — лише landscape, IL2CPP/ARM64. Збірка потребує JDK/SDK/NDK з Unity Hub (Android Build Support).
 
+- **BlastLab ▸ Build ▸ Android Development APK** — dev-збірка з профайлером і оверлеєм FPS (`Builds/Android/blastlab-dev.apk`).
+- **BlastLab ▸ Build ▸ Android Release AAB** — підписаний AAB для Google Play (`Builds/Android/blastlab.aab`). Підпис береться лише зі змінних середовища `BLASTLAB_KEYSTORE`, `BLASTLAB_KEYSTORE_PASS`, `BLASTLAB_KEY_ALIAS`, `BLASTLAB_KEY_PASS`; необовʼязково `BLASTLAB_VERSION_CODE`, `BLASTLAB_BUILD_OUT`. CLI: `Unity.exe -batchmode -quit -projectPath <path> -buildTarget Android -executeMethod BlastLab.Editor.BuildCommands.AndroidRelease`.
+- Keystore і паролі зберігаються **поза репозиторієм** (`%USERPROFILE%.blastlab`). Зробіть резервну копію цієї папки: без keystore не можна оновити застосунок у Google Play.
+- Після release-збірки Unity записує в `ProjectSettings.asset` рядок `AndroidKeystoreName: '{inproject}: '` — не комітити його.
+- `vulkanEnablePreTransform` має бути вимкнено: з ним на Mali (Samsung Tab S10 Lite) при render scale 1.0 частина екрана не оновлювалась.
+
+## CI (GitHub Actions)
+`.github/workflows/ci.yml` (game-ci): EditMode-тести і dev-APK на кожен push/PR; підписаний AAB — на тег `v*` або вручну, якщо задано секрет keystore. Секрети репозиторію: `UNITY_EMAIL`, `UNITY_PASSWORD`, `UNITY_LICENSE`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASS`.
+
+## Продуктивність і якість (TASK 011)
+- Рівні якості: **Low** (без пост-обробки, render scale 0.7, без HDR, тіні 512 / 25 м), **Medium** (render scale 0.8, жорсткі тіні), **High** (render scale 1.0, мʼякі тіні 2048, 2 каскади), **PC** (deferred + SSAO, лише ПК). За замовчуванням: Android — Medium, ПК — PC.
+- **Auto** (за замовчуванням): на телефоні, якщо FPS два вікна по 4 с поспіль нижче 0.85 × цільового (60), рівень знижується на один і запамʼятовується для пристрою (`detectedQuality`). Вгору сам не піднімається — High обирається вручну. Логіка — `AutoQualityPolicy` / `QualityLevels` (Application), застосування — `AutoQualityController` (Core).
+- Dev-збірка: угорі FPS / мс / кількість уламків і кнопка **Bench** — фіксована важка сцена (`BenchmarkScenario`, 98 обʼєктів, 5 зарядів), 10 с вимірювання на кожному рівні якості. Рядки `BENCH ...` у `adb logcat -s Unity` (avg / 1% low FPS, CPU / GPU мс, GC).
+- Samsung Tab S10 Lite (Mali-G68): Low 60 / 59, Medium 60 / 59, High 54 / 30 fps (avg / 1% low). Обмеження — GPU (головне — bloom); CPU ~9 мс, GC під час гри майже нуль.
+
 ## Графіка
 - Реалістичний стиль: PBR-матеріали URP Lit з CC0-текстурами ambientCG (1K, ASTC 6×6 на Android). Джерела й ліцензія — `Assets/_BlastLab/Art/Textures/CREDITS.md`.
 - Матеріали — `Art/Materials/Palette` (за рівнем міцності) і `Art/Materials/Floor.mat`; меші блоків і уламків — `Art/Meshes`.
@@ -133,4 +148,4 @@ File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application I
 - Запис атомарний: спершу `*.tmp`, потім заміна; попередня версія лишається як `*.bak`. Пошкоджений файл не валить гру: читається `.bak`, а якщо й він непридатний — слот позначено «Damaged».
 - Формат має `formatVersion`. Змінюючи формат: збільшити `JsonLayoutRepository.CurrentFormatVersion` і зареєструвати крок у `SaveMigrator` (JSON версії N → N + 1). Файл новішої версії не завантажується й не перезаписується.
 - Об'єкти, яких уже немає в каталозі або які не проходять правила розміщення, пропускаються (гравець бачить кількість).
-- **Головне меню ▸ Settings:** якість графіки (PC / Mobile), гучність, вібрація, чутливість камери (0.5–2). Застосовуються одразу, на диск — при закритті вікна. Перший запуск зберігає рівень якості платформи (на Android — Mobile).
+- **Головне меню ▸ Settings:** якість графіки (кнопка перебирає Auto → Low → Medium → High → (PC на ПК) → Auto), гучність, вібрація, чутливість камери (0.5–2). Застосовуються одразу, на диск — при закритті вікна. Формат `settings.json` — версія 2; файл версії 1 (прапорець high quality) читається як Auto.
