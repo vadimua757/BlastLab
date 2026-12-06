@@ -16,7 +16,7 @@
 - Private-поля: `camelCase`; публічне — `PascalCase`; ScriptableObject-конфіги — суфікс `Settings`/`Config`.
 
 ## Залежності asmdef
-Domain → ∅ (noEngineReferences); Application → Domain; Simulation → Domain; Presentation → Application, Simulation, Domain (+ UnityEngine.UI, Unity.InputSystem); Infrastructure → Domain, Application; Core (composition root) → Domain, Application, Presentation, Simulation, Infrastructure; Editor (лише Editor) → Domain, Simulation, Presentation; Tests (Editor) → усі; Tests.PlayMode → Core, Application, Domain, Presentation, Simulation, Infrastructure. Циклів немає.
+Domain → ∅ (noEngineReferences); Application → Domain; Simulation → Domain; Presentation → Application, Simulation, Domain (+ UnityEngine.UI, Unity.InputSystem); Infrastructure → Domain, Application; Core (composition root) → Domain, Application, Presentation, Simulation, Infrastructure; Editor (лише Editor) → Domain, Simulation, Presentation (+ UnityEngine.UI); Tests (Editor) → усі; Tests.PlayMode → Core, Application, Domain, Presentation, Simulation, Infrastructure (+ UnityEngine.UI, Unity.InputSystem). Циклів немає.
 
 У коді всередині `BlastLab.*` пишіть `UnityEngine.Application`, бо коротке `Application` означає namespace `BlastLab.Application`.
 

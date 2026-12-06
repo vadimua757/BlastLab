@@ -1,7 +1,7 @@
 {
     "name": "BlastLab.Editor",
     "rootNamespace": "BlastLab.Editor",
-    "references": ["BlastLab.Domain", "BlastLab.Simulation", "BlastLab.Presentation", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"],
+    "references": ["BlastLab.Domain", "BlastLab.Simulation", "BlastLab.Presentation", "UnityEngine.UI", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

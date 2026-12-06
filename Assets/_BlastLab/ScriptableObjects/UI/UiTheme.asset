@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a6139e6024ec3d04fb08f5574e058d44, type: 3}
+  m_Name: UiTheme
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.UiTheme
+  background: {r: 0.07058824, g: 0.08235294, b: 0.101960786, a: 1}
+  surface: {r: 0.10980392, g: 0.12941177, b: 0.15686275, a: 0.9490196}
+  surfaceRaised: {r: 0.16470589, g: 0.19215687, b: 0.23137255, a: 1}
+  accent: {r: 0.9490196, g: 0.54901963, b: 0.14901961, a: 1}
+  accentPressed: {r: 0.78431374, g: 0.42352942, b: 0.078431375, a: 1}
+  danger: {r: 0.8392157, g: 0.27058825, b: 0.22745098, a: 1}
+  textPrimary: {r: 0.9490196, g: 0.95686275, b: 0.96862745, a: 1}
+  textSecondary: {r: 0.6627451, g: 0.69411767, b: 0.7411765, a: 1}
+  textOnAccent: {r: 0.078431375, g: 0.09019608, b: 0.10980392, a: 1}
+  disabled: {r: 0.3529412, g: 0.38039216, b: 0.41960785, a: 0.7019608}
+  scrim: {r: 0, g: 0, b: 0, a: 0.6}
+  font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+  titleSize: 56
+  bodySize: 34
+  captionSize: 26
+  titleStyle: 1
+  bodyStyle: 0
+  captionStyle: 0
+  panelRadius: 20
+  buttonRadius: 16
+  minTouchSize: 104
+  buttonHeight: 110
+  panelSprite: {fileID: -4147214026715712772, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  buttonSprite: {fileID: 8636877481111216802, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  buttonOutlineSprite: {fileID: -5008979608306688654, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  circleSprite: {fileID: 4635883900927747720, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  gradientSprite: {fileID: -3186403274237200906, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  icons:
+  - Icon: 1
+    Sprite: {fileID: -248201950128445698, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 2
+    Sprite: {fileID: -7742502599882184937, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 3
+    Sprite: {fileID: -5483072279775433191, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 4
+    Sprite: {fileID: -3058779266733732086, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 5
+    Sprite: {fileID: 6594335716753953382, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 6
+    Sprite: {fileID: -9169129586119151098, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 7
+    Sprite: {fileID: 7483175120208750778, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 8
+    Sprite: {fileID: -7553717316121885492, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 9
+    Sprite: {fileID: 4679776051045371496, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 10
+    Sprite: {fileID: 5182021188555217853, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 11
+    Sprite: {fileID: -246744476239842271, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 12
+    Sprite: {fileID: -6715109306216612785, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 13
+    Sprite: {fileID: 1329044760144786882, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 14
+    Sprite: {fileID: 1822090066496617065, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 15
+    Sprite: {fileID: -6111101691767096996, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 16
+    Sprite: {fileID: -6151899772671759596, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 17
+    Sprite: {fileID: 3365965791129589601, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 18
+    Sprite: {fileID: 709914721297827420, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 19
+    Sprite: {fileID: -8970474398521255589, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 20
+    Sprite: {fileID: 7849638125431438158, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 21
+    Sprite: {fileID: -1175079685952038178, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 22
+    Sprite: {fileID: -274554768753711351, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 23
+    Sprite: {fileID: -8647223642315831625, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 24
+    Sprite: {fileID: -232313038208260918, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 25
+    Sprite: {fileID: 3045994259885086516, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  - Icon: 26
+    Sprite: {fileID: 4581584650843193738, guid: ac50b81d80252ae4ebbebaec5b21b349, type: 3}
+  transitionSeconds: 0.18
+  slideDistance: 40
+  buttonFadeSeconds: 0.08

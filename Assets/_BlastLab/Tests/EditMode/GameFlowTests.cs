@@ -80,6 +80,35 @@ namespace BlastLab.Tests
         }
 
         [Test]
+        public void HandleBack_InSandboxWithOpenWindow_ClosesWindowFirst()
+        {
+            flow.TryEnterSandbox();
+            loader.Complete();
+            var window = new FakeWindow { Open = true };
+            flow.Back.Add(window);
+
+            Assert.IsTrue(flow.HandleBack());
+            Assert.IsFalse(window.Open, "the window closes");
+            Assert.IsNull(loader.LastUnloaded, "the Sandbox stays");
+            Assert.AreEqual(GameState.Sandbox, flow.States.Current);
+
+            Assert.IsTrue(flow.HandleBack(), "next press leaves the Sandbox");
+            Assert.AreEqual("Sandbox", loader.LastUnloaded);
+        }
+
+        private sealed class FakeWindow : IBackHandler
+        {
+            public bool Open;
+
+            public bool TryHandleBack()
+            {
+                if (!Open) return false;
+                Open = false;
+                return true;
+            }
+        }
+
+        [Test]
         public void HandleBack_InMainMenu_IsNotConsumed() => Assert.IsFalse(flow.HandleBack());
 
         [Test]

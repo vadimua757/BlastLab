@@ -24,9 +24,9 @@ Assets/_BlastLab/
 | BlastLab.Presentation | Application, Simulation, Domain, UnityEngine.UI, Unity.InputSystem |
 | BlastLab.Infrastructure | Domain, Application |
 | BlastLab.Core | Domain, Application, Presentation, Simulation, Infrastructure (composition root: GameBootstrapper, SandboxBootstrapper, SceneLoader, AppSettings, SavePaths, PreferencesApplier) |
-| BlastLab.Editor (Editor) | Domain, Simulation, Presentation (PlayFromMainMenu; FractureGenerator — меню BlastLab ▸ Generate Fracture Sets) |
+| BlastLab.Editor (Editor) | Domain, Simulation, Presentation, UnityEngine.UI (PlayFromMainMenu; UiKit* — меню BlastLab ▸ UI; FractureGenerator — меню BlastLab ▸ Generate Fracture Sets) |
 | BlastLab.Tests (Editor) | усі модулі |
-| BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation, Simulation, Infrastructure |
+| BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation, Simulation, Infrastructure, UnityEngine.UI, Unity.InputSystem |
 
 
 ## Запуск
@@ -103,6 +103,12 @@ File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application I
 - Реалістичний стиль: PBR-матеріали URP Lit з CC0-текстурами ambientCG (1K, ASTC 6×6 на Android). Джерела й ліцензія — `Assets/_BlastLab/Art/Textures/CREDITS.md`.
 - Матеріали — `Art/Materials/Palette` (за рівнем міцності) і `Art/Materials/Floor.mat`; меші блоків і уламків — `Art/Meshes`.
 - Пост-обробка — `Settings/SampleSceneProfile.asset` (ACES, bloom, віньєтка, корекція кольору).
+
+## UI kit
+- Тема — `Assets/_BlastLab/ScriptableObjects/UI/UiTheme.asset` (палітра за ролями `UiColorRole`, розміри шрифтів, радіуси, мінімальний розмір дотику, тривалість переходів). Компоненти `Themed*` (Button, Text, Panel, Image) і `ScreenTransition` беруть вигляд лише з теми; кольори в компонентах не серіалізуються.
+- Спрайти (панель, кнопка, коло, градієнт, іконки) генеруються процедурно в `Assets/_BlastLab/Art/UI/UiKit.png`: **BlastLab ▸ UI ▸ Generate UI Kit**. Змінюючи форми (`UiKitIconShapes`, `UiKitSpriteGenerator`), збільште `UiKitSpriteGenerator.Version` — інакше аркуш вважається актуальним і не перегенерується (тест `UiKitGeneratorTests` перевіряє, що аркуш актуальний).
+- **BlastLab ▸ UI ▸ Apply UI Kit to Scenes** — застосовує кіт до MainMenu, Sandbox і префаба CatalogButton та підключає поля View. Ідемпотентний: повторний запуск нічого не змінює. CLI: `-executeMethod BlastLab.Editor.UiKitSceneStyler.Apply`.
+- Змінити палітру: відредагувати `UiTheme.asset` в Inspector — відкриті сцени оновлюються одразу (і позначаються зміненими, щоб їх зберегти). Сцени, які не були відкриті, перезапустіть через **Apply UI Kit to Scenes**.
 
 ## Ефекти вибуху (TASK 008)
 - Частинки (спалах, вогонь, дим, пил, іскри) + короткий спалах світла — префаб `Prefabs/VFX/BlastEffect.prefab`, матеріали й текстури частинок — `Art/VFX` (текстури згенеровані скриптом).

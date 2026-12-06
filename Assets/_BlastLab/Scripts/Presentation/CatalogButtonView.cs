@@ -5,15 +5,13 @@ using UnityEngine.UI;
 
 namespace BlastLab.Presentation
 {
-    /// <summary>One button in the catalog panel: colour swatch (or icon), name, and a highlight when chosen.</summary>
+    /// <summary>One button in the catalog panel: colour swatch (or icon), name, and the theme's selected look when chosen.</summary>
     public sealed class CatalogButtonView : MonoBehaviour
     {
         [SerializeField] private Button button;
-        [SerializeField] private Image background;
+        [SerializeField] private ThemedButton themed;
         [SerializeField] private Image swatch;
         [SerializeField] private Text label;
-        [SerializeField] private Color normalColor = new Color(0.15f, 0.16f, 0.19f, 0.9f);
-        [SerializeField] private Color highlightColor = new Color(0.95f, 0.55f, 0.15f, 1f);
 
         public ObjectId Id { get; private set; }
 
@@ -43,10 +41,16 @@ namespace BlastLab.Presentation
 
             var id = Id;
             button.onClick.AddListener(() => onClick(id));
-            SetHighlighted(false);
+            SetSelected(false);
         }
 
-        public void SetHighlighted(bool highlighted) => background.color = highlighted ? highlightColor : normalColor;
+        public bool IsSelected => themed != null && themed.IsSelected;
+
+        /// <summary>Shows whether this item is the one chosen for placing. Without a themed button (unstyled prefab) nothing changes.</summary>
+        public void SetSelected(bool selected)
+        {
+            if (themed != null) themed.SetSelected(selected);
+        }
 
         private void OnDestroy() => button.onClick.RemoveAllListeners();
     }

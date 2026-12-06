@@ -12,6 +12,8 @@ namespace BlastLab.Presentation
     public sealed class ShellView : MonoBehaviour
     {
         [SerializeField] private GameObject menuScreen;
+        [Tooltip("Optional fade of the menu screen (UI kit). Without it the screen is simply switched on and off.")]
+        [SerializeField] private ScreenTransition menuTransition;
         [SerializeField] private GameObject sandboxHud;
         [SerializeField] private Camera menuCamera;
         [SerializeField] private Button playButton;
@@ -63,7 +65,9 @@ namespace BlastLab.Presentation
         private void Show(GameState state)
         {
             var inSandbox = state == GameState.Sandbox;
-            menuScreen.SetActive(!inSandbox);
+            if (menuTransition == null) menuScreen.SetActive(!inSandbox);
+            else if (inSandbox) menuTransition.Snap(false);
+            else menuTransition.Show();
             sandboxHud.SetActive(inSandbox);
             // Sandbox has its own camera and AudioListener; the menu camera object only serves the menu.
             menuCamera.gameObject.SetActive(!inSandbox);

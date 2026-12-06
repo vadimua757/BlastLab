@@ -9,10 +9,12 @@ namespace BlastLab.Presentation
     /// Saving stores the layout plus a thumbnail from the sandbox camera; loading replaces the layout.
     /// All file work goes through <see cref="LayoutSaveService"/>.
     /// </summary>
-    public sealed class SaveLoadPanelView : MonoBehaviour
+    public sealed class SaveLoadPanelView : MonoBehaviour, IBackHandler
     {
         [SerializeField] private Button openButton;
         [SerializeField] private GameObject window;
+        [Tooltip("Optional fade/slide of the window (UI kit). Without it the window is simply switched on and off.")]
+        [SerializeField] private ScreenTransition windowTransition;
         [SerializeField] private Button closeButton;
         [SerializeField] private SaveSlotView[] slots;
         [SerializeField] private Text statusText;
@@ -23,7 +25,8 @@ namespace BlastLab.Presentation
         private LayoutSaveService saves;
         private SandboxBuilder builder;
 
-        public bool IsOpen => window != null && window.activeSelf;
+        /// <summary>True from Open until Close (also while the window is still fading).</summary>
+        public bool IsOpen => windowTransition != null ? windowTransition.IsShown : window != null && window.activeSelf;
 
         public void Initialize(LayoutSaveService saveService, SandboxBuilder sandboxBuilder)
         {
@@ -39,7 +42,7 @@ namespace BlastLab.Presentation
             closeButton.onClick.AddListener(Close);
             builder.ModeChanged += OnModeChanged;
 
-            window.SetActive(false);
+            HideWindow(instant: true);
             OnModeChanged(builder.Mode);
         }
 
@@ -55,11 +58,32 @@ namespace BlastLab.Presentation
         {
             if (builder.Mode != SandboxMode.Build) return;
             statusText.text = string.Empty;
-            window.SetActive(true);
+            ShowWindow();
             Refresh();
         }
 
-        public void Close() => window.SetActive(false);
+        public void Close() => HideWindow(instant: false);
+
+        /// <summary>Back button (Escape): closes the window if it is open, otherwise lets the game flow handle it.</summary>
+        public bool TryHandleBack()
+        {
+            if (this == null || !IsOpen) return false;
+            Close();
+            return true;
+        }
+
+        private void ShowWindow()
+        {
+            if (windowTransition != null) windowTransition.Show();
+            else window.SetActive(true);
+        }
+
+        private void HideWindow(bool instant)
+        {
+            if (windowTransition == null) window.SetActive(false);
+            else if (instant) windowTransition.Snap(false);
+            else windowTransition.Hide();
+        }
 
         public void Save(int slot)
         {

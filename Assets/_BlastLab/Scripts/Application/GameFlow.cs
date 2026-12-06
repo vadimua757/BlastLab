@@ -60,13 +60,18 @@ namespace BlastLab.Application
             return true;
         }
 
+        /// <summary>Handlers asked before the flow itself (open windows of the loaded scene), newest first.</summary>
+        public BackStack Back { get; } = new BackStack();
+
         /// <summary>
-        /// Handles the Android back button (Escape). Returns true when consumed: in Sandbox it goes back to the menu,
-        /// and while a scene is loading it is ignored. Returns false in the main menu; the caller then quits the app.
+        /// Handles the Android back button (Escape). Returns true when consumed: while a scene is loading it is ignored,
+        /// an open window of the scene (<see cref="Back"/>) closes first, otherwise in Sandbox it goes back to the menu.
+        /// Returns false in the main menu; the caller then quits the app.
         /// </summary>
         public bool HandleBack()
         {
             if (IsBusy) return true;
+            if (Back.TryHandle()) return true;
             return States.Current == GameState.Sandbox && TryReturnToMainMenu();
         }
     }

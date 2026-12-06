@@ -14,6 +14,8 @@ namespace BlastLab.Presentation
     {
         [SerializeField] private Button openButton;
         [SerializeField] private GameObject window;
+        [Tooltip("Optional fade/slide of the window (UI kit). Without it the window is simply switched on and off.")]
+        [SerializeField] private ScreenTransition windowTransition;
         [SerializeField] private Button closeButton;
         [SerializeField] private Button qualityButton;
         [SerializeField] private Text qualityLabel;
@@ -30,7 +32,8 @@ namespace BlastLab.Presentation
 
         public PlayerPreferences Current { get; private set; }
 
-        public bool IsOpen => window != null && window.activeSelf;
+        /// <summary>True from Open until Close (also while the window is still fading).</summary>
+        public bool IsOpen => windowTransition != null ? windowTransition.IsShown : window != null && window.activeSelf;
 
         /// <param name="levels">Quality levels of this build, cheapest first.</param>
         /// <param name="resolve">Which level a setting gives (shows what Auto uses).</param>
@@ -55,7 +58,7 @@ namespace BlastLab.Presentation
             volumeSlider.onValueChanged.AddListener(OnSliderChanged);
             sensitivitySlider.onValueChanged.AddListener(OnSliderChanged);
 
-            window.SetActive(false);
+            HideWindow(instant: true);
         }
 
         private void OnDestroy()
@@ -79,7 +82,7 @@ namespace BlastLab.Presentation
             sensitivitySlider.value = Current.CameraSensitivity;
             refreshing = false;
             statusText.text = string.Empty;
-            window.SetActive(true);
+            ShowWindow();
         }
 
         /// <summary>Closes the window and saves. A failed save keeps the window open with the reason.</summary>
@@ -90,7 +93,20 @@ namespace BlastLab.Presentation
                 statusText.text = error;
                 return;
             }
-            window.SetActive(false);
+            HideWindow(instant: false);
+        }
+
+        private void ShowWindow()
+        {
+            if (windowTransition != null) windowTransition.Show();
+            else window.SetActive(true);
+        }
+
+        private void HideWindow(bool instant)
+        {
+            if (windowTransition == null) window.SetActive(false);
+            else if (instant) windowTransition.Snap(false);
+            else windowTransition.Hide();
         }
 
         private void NextQuality()

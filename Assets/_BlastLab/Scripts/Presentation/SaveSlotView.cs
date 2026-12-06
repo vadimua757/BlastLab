@@ -9,6 +9,8 @@ namespace BlastLab.Presentation
     /// <summary>One row of the save screen: thumbnail, description and the Save / Load / Delete buttons.</summary>
     public sealed class SaveSlotView : MonoBehaviour
     {
+        [Tooltip("UI kit theme: colour of the empty thumbnail placeholder. Set by BlastLab/UI/Apply UI Kit to Scenes.")]
+        [SerializeField] private UiTheme theme;
         [SerializeField] private RawImage thumbnail;
         [SerializeField] private Text label;
         [SerializeField] private Button saveButton;
@@ -52,19 +54,25 @@ namespace BlastLab.Presentation
         {
             if (png == null)
             {
-                thumbnail.texture = null;
-                thumbnail.color = new Color(1f, 1f, 1f, 0.08f);
+                ShowPlaceholder();
                 return;
             }
 
             if (ownedTexture == null) ownedTexture = new Texture2D(2, 2, TextureFormat.RGB24, false);
             if (!ownedTexture.LoadImage(png))
             {
-                thumbnail.texture = null;
+                ShowPlaceholder();
                 return;
             }
             thumbnail.texture = ownedTexture;
-            thumbnail.color = Color.white;
+            thumbnail.color = Color.white; // the picture in its own colours
+        }
+
+        /// <summary>Empty slot: a recessed well in the theme's Surface colour (darker than the raised row).</summary>
+        private void ShowPlaceholder()
+        {
+            thumbnail.texture = null;
+            thumbnail.color = theme != null ? theme.Get(UiColorRole.Surface) : Color.clear;
         }
 
         private void OnDestroy()

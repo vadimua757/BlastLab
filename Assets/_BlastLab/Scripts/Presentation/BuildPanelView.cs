@@ -28,6 +28,12 @@ namespace BlastLab.Presentation
         [SerializeField] private Button pauseButton;
         [SerializeField] private Text pauseLabel;
         [SerializeField] private Text hintText;
+        [Header("UI kit (optional)")]
+        [SerializeField] private ThemedButton modeThemed;
+        [SerializeField] private ThemedButton slowThemed;
+        [SerializeField] private ThemedButton pauseThemed;
+        [Tooltip("Shown and hidden together with the hint (the hint with its background panel). Empty = the hint text's own object.")]
+        [SerializeField] private GameObject hintRoot;
         [SerializeField, Min(0.5f)] private float hintSeconds = 2f;
 
         private readonly List<CatalogButtonView> catalogButtons = new List<CatalogButtonView>();
@@ -37,6 +43,8 @@ namespace BlastLab.Presentation
         private float hintHideTime;
 
         public int CatalogButtonCount => catalogButtons.Count;
+
+        private GameObject HintObject => hintRoot != null ? hintRoot : hintText.gameObject;
 
         public void Initialize(SandboxBuilder sandboxBuilder, PlacementController placementController, ObjectCatalogConfig catalog,
             TimeController timeController)
@@ -67,7 +75,7 @@ namespace BlastLab.Presentation
             placement.ActionFailed += ShowHint;
             time.Changed += Refresh;
 
-            hintText.gameObject.SetActive(false);
+            HintObject.SetActive(false);
             Refresh();
         }
 
@@ -91,8 +99,8 @@ namespace BlastLab.Presentation
 
         private void Update()
         {
-            if (hintText.gameObject.activeSelf && Time.unscaledTime >= hintHideTime)
-                hintText.gameObject.SetActive(false);
+            if (HintObject.activeSelf && Time.unscaledTime >= hintHideTime)
+                HintObject.SetActive(false);
         }
 
         private void OnUndo() => builder.Undo();
@@ -131,15 +139,18 @@ namespace BlastLab.Presentation
             pauseButton.gameObject.SetActive(!building);
             slowLabel.text = time.IsSlow ? "Normal" : "Slow";
             pauseLabel.text = time.IsPaused ? "Play" : "Pause";
+            if (modeThemed != null) modeThemed.SetIcon(building ? UiIcon.Launch : UiIcon.Build);
+            if (slowThemed != null) slowThemed.SetSelected(time.IsSlow);
+            if (pauseThemed != null) pauseThemed.SetIcon(time.IsPaused ? UiIcon.Play : UiIcon.Pause);
 
             foreach (var button in catalogButtons)
-                button.SetHighlighted(placement.ActiveItem.HasValue && placement.ActiveItem.Value == button.Id);
+                button.SetSelected(placement.ActiveItem.HasValue && placement.ActiveItem.Value == button.Id);
         }
 
         private void ShowHint(PlacementResult result)
         {
             hintText.text = HintFor(result);
-            hintText.gameObject.SetActive(true);
+            HintObject.SetActive(true);
             hintHideTime = Time.unscaledTime + hintSeconds;
         }
 

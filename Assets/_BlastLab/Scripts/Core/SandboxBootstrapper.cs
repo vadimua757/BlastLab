@@ -40,6 +40,26 @@ namespace BlastLab.Core
         public TimeController TimeControl { get; private set; }
 
         private AutoQualityController autoQuality;
+        private BackStack backStack;
+
+        /// <summary>
+        /// Called by the shell's composition root once this scene is loaded inside the game flow: the scene's windows
+        /// then take the back button before the flow (an open Saves window closes instead of leaving the Sandbox).
+        /// Without it (scene opened on its own) the back button is simply not routed to them.
+        /// </summary>
+        public void ConnectBack(BackStack back)
+        {
+            if (back == null || backStack == back || saveLoadPanel == null) return;
+            DisconnectBack();
+            backStack = back;
+            backStack.Add(saveLoadPanel);
+        }
+
+        private void DisconnectBack()
+        {
+            backStack?.Remove(saveLoadPanel);
+            backStack = null;
+        }
 
         private void Awake()
         {
@@ -96,6 +116,7 @@ namespace BlastLab.Core
 
         private void OnDestroy()
         {
+            DisconnectBack();
             TimeControl?.ResetToNormal();
         }
     }

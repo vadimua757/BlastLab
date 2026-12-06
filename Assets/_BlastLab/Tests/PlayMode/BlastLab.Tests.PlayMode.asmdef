@@ -4,6 +4,8 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
+        "UnityEngine.UI",
+        "Unity.InputSystem",
         "BlastLab.Core",
         "BlastLab.Application",
         "BlastLab.Domain",

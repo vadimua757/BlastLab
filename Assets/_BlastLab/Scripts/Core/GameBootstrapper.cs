@@ -3,6 +3,7 @@ using BlastLab.Domain;
 using BlastLab.Infrastructure;
 using BlastLab.Presentation;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace BlastLab.Core
 {
@@ -42,9 +43,33 @@ namespace BlastLab.Core
             states.StateChanged += (from, to) => Debug.Log($"GameState: {from} -> {to}");
 
             Flow = new GameFlow(states, new SceneLoader(), settings.SandboxSceneName);
+            states.StateChanged += OnStateChanged;
             shellView.Initialize(Flow);
             Flow.Start();
             Debug.Log($"{AppInfo.ProductName} bootstrapped.");
+        }
+
+        private void OnDestroy()
+        {
+            if (Flow != null) Flow.States.StateChanged -= OnStateChanged;
+        }
+
+        /// <summary>
+        /// Hands the game flow's back stack to the Sandbox composition root once the scene is loaded. Only the root
+        /// objects of that one scene are checked, once per load (no scene-wide search).
+        /// </summary>
+        private void OnStateChanged(GameState from, GameState to)
+        {
+            if (to != GameState.Sandbox) return;
+            var scene = SceneManager.GetSceneByName(settings.SandboxSceneName);
+            if (!scene.IsValid() || !scene.isLoaded) return;
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                if (!root.TryGetComponent<SandboxBootstrapper>(out var sandbox)) continue;
+                sandbox.ConnectBack(Flow.Back);
+                return;
+            }
+            Debug.LogWarning("GameBootstrapper: no SandboxBootstrapper at the root of the Sandbox scene; back button goes to the flow only.", this);
         }
     }
 }
