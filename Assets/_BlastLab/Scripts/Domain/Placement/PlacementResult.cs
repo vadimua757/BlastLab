@@ -13,5 +13,8 @@ namespace BlastLab.Domain
 
         /// <summary>Editing is not allowed right now (for example, during launch).</summary>
         EditingLocked = 7,
+
+        /// <summary>No free spot was found next to the object (duplicating).</summary>
+        NoFreeSpace = 8,
     }
 }

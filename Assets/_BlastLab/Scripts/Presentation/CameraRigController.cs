@@ -8,7 +8,8 @@ namespace BlastLab.Presentation
     /// <summary>
     /// Orbit camera for the Sandbox. Touch: 1 finger turns, 2 fingers pan, pinch zooms.
     /// Mouse (Editor): left drag turns, right or middle drag pans, wheel zooms.
-    /// Gestures that start on UI (e.g. the Back button) are ignored. The rules live in <see cref="OrbitCamera"/>.
+    /// Gestures that start on UI (e.g. the Back button) are ignored, and so are gestures the build controller owns
+    /// (pressing or dragging a placed object, see <see cref="SetEditGestureOwner"/>). The rules live in <see cref="OrbitCamera"/>.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class CameraRigController : MonoBehaviour
@@ -27,6 +28,8 @@ namespace BlastLab.Presentation
         private OrbitCamera orbit;
         private bool gestureBlockedByUi;
         private bool dragging;
+        private IEditGestureOwner editOwner;
+        private bool editOwned;
         private float yawVelocity;
         private float pitchVelocity;
 
@@ -59,10 +62,24 @@ namespace BlastLab.Presentation
 
         private void OnDisable() => EnhancedTouch.EnhancedTouchSupport.Disable();
 
+        /// <summary>
+        /// Lets the build controller claim the pointer: while it owns the gesture (a press on a placed object, a drag
+        /// and the rest of that gesture) the camera neither turns, pans nor zooms.
+        /// </summary>
+        public void SetEditGestureOwner(IEditGestureOwner owner) => editOwner = owner;
+
         private void Update()
         {
             var deltaTime = Time.unscaledDeltaTime;
             var touches = EnhancedTouch.Touch.activeTouches;
+
+            if (editOwner != null && editOwner.IsGestureOwnedByEdit)
+            {
+                YieldToEdit();
+                orbit.Tick(deltaTime, settings.InertiaDamping);
+                return;
+            }
+            editOwned = false;
 
             if (touches.Count > 0) HandleTouches(touches, deltaTime);
             else if (Mouse.current != null) HandleMouse(Mouse.current, deltaTime);
@@ -123,6 +140,18 @@ namespace BlastLab.Presentation
             var delta = mouse.delta.ReadValue();
             if (mouse.leftButton.isPressed) RotateBy(delta, deltaTime);
             else PanBy(delta);
+        }
+
+        // The finger belongs to an edit: drop any turn in progress (no inertia either) and forget a UI block,
+        // so the camera can take the rest of the gesture cleanly if the edit lets it go (moved off an unselected object).
+        private void YieldToEdit()
+        {
+            if (editOwned) return;
+            editOwned = true;
+            dragging = false;
+            gestureBlockedByUi = false;
+            yawVelocity = pitchVelocity = 0f;
+            orbit.StopInertia();
         }
 
         private void BeginGesture(Vector2 screenPosition)

@@ -31,6 +31,9 @@ namespace BlastLab.Editor
         private const float SliderTrackHalf = 0.12f;
         private const float SliderHandleSize = 64f;
         private const float CheckmarkSize = 72f;
+        private const float TrashZoneAnchorY = 0.6f;
+        private const float TrashZoneSizeInButtons = 2f;
+        private const float TrashIconSize = 96f;
 
         private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
         private static readonly Vector2 TopRight = new Vector2(1f, 1f);
@@ -270,13 +273,63 @@ namespace BlastLab.Editor
             var pause = ToolButton(GetRef<Button>(build, "pauseButton"), theme, UiButtonStyle.Secondary, UiIcon.Pause);
             ToolButton(undo, theme, UiButtonStyle.Secondary, UiIcon.Undo);
             ToolButton(GetRef<Button>(build, "redoButton"), theme, UiButtonStyle.Secondary, UiIcon.Redo);
-            ToolButton(GetRef<Button>(build, "rotateButton"), theme, UiButtonStyle.Secondary, UiIcon.Rotate);
+            var rotate = GetRef<Button>(build, "rotateButton");
+            ToolButton(rotate, theme, UiButtonStyle.Secondary, UiIcon.Rotate);
+            ToolButton(EnsureDuplicateButton(build, rotate), theme, UiButtonStyle.Secondary, UiIcon.Duplicate);
             ToolButton(GetRef<Button>(build, "deleteButton"), theme, UiButtonStyle.Danger, UiIcon.Delete);
             SetRef(build, "modeThemed", mode);
             SetRef(build, "slowThemed", slow);
             SetRef(build, "pauseThemed", pause);
 
-            SetRef(build, "hintRoot", StyleHint(GetRef<Text>(build, "hintText"), theme));
+            var hint = StyleHint(GetRef<Text>(build, "hintText"), theme);
+            SetRef(build, "hintRoot", hint);
+            StyleTrashZone(build, hint.transform, theme);
+        }
+
+        /// <summary>The Duplicate tool button: a copy of the Rotate button (same size and kit), right after it.</summary>
+        private static Button EnsureDuplicateButton(BuildPanelView build, Button rotate)
+        {
+            var duplicate = GetRef<Button>(build, "duplicateButton");
+            if (duplicate == null)
+            {
+                duplicate = UnityEngine.Object.Instantiate(rotate, rotate.transform.parent);
+                duplicate.name = "DuplicateButton";
+                SetRef(build, "duplicateButton", duplicate);
+            }
+            Place(duplicate.transform, rotate.transform.GetSiblingIndex() + 1);
+
+            var label = FindLabel(duplicate);
+            // "Duplicate" does not fit the tool column at body size; "Copy" with the Duplicate icon reads the same.
+            if (label != null && label.text != "Copy") label.text = "Copy";
+            return duplicate;
+        }
+
+        /// <summary>
+        /// Trash zone for drag and drop: a square panel with the Delete icon at the right side, left of the tools column,
+        /// on its own canvas (it changes colour while a dragged object is over it). Hidden until a drag starts.
+        /// It never catches taps: the placement controller tests the finger position against its rect.
+        /// </summary>
+        private static void StyleTrashZone(BuildPanelView build, Transform hint, UiTheme theme)
+        {
+            var zone = GetRef<TrashZoneView>(build, "trashZone");
+            var rect = zone != null ? (RectTransform)zone.transform : Child(hint.parent, "TrashZone");
+            SetParent(rect, hint.parent);
+            Place(rect, hint.GetSiblingIndex() + 1);
+
+            var anchor = new Vector2(1f, TrashZoneAnchorY);
+            var size = theme.ButtonHeight * TrashZoneSizeInButtons;
+            Rect(rect, anchor, anchor, new Vector2(1f, 0.5f), new Vector2(-(ToolsWidth + 2f * ToolsMargin), 0f), new Vector2(size, size));
+            NestedCanvas(rect.gameObject, raycaster: false);
+            var panel = Panel(rect.gameObject, theme, UiColorRole.Surface, blocksInput: false);
+
+            var icon = Child(rect, "Icon");
+            Rect(icon, Center, Center, Center, Vector2.zero, new Vector2(TrashIconSize, TrashIconSize));
+            Decor(icon.gameObject, theme, UiColorRole.TextPrimary, UiIcon.Delete);
+
+            zone = Ensure<TrashZoneView>(rect.gameObject);
+            SetRef(zone, "panel", panel);
+            SetRef(build, "trashZone", zone);
+            SetActive(rect.gameObject, false);
         }
 
         private static ThemedButton ToolButton(Button button, UiTheme theme, UiButtonStyle style, UiIcon icon)

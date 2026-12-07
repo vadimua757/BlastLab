@@ -155,9 +155,19 @@ namespace BlastLab.Tests
             Wired<ShellView>(problems, "menuTransition");
             Wired<SettingsPanelView>(problems, "windowTransition");
             Wired<SaveLoadPanelView>(problems, "windowTransition");
-            Wired<BuildPanelView>(problems, "modeThemed", "slowThemed", "pauseThemed", "hintRoot");
+            Wired<BuildPanelView>(problems, "modeThemed", "slowThemed", "pauseThemed", "hintRoot", "duplicateButton", "trashZone");
+            Wired<TrashZoneView>(problems, "panel");
             Wired<CatalogButtonView>(problems, "themed");
             Assert.IsEmpty(problems, "Unset UI kit fields");
+        }
+
+        [Test]
+        public void TrashZoneStartsHiddenAndNeverCatchesTaps()
+        {
+            var zone = Single<TrashZoneView>();
+            Assert.IsFalse(zone.gameObject.activeSelf, "shown only while dragging a placed object");
+            foreach (var graphic in zone.GetComponentsInChildren<Graphic>(true))
+                Assert.IsFalse(graphic.raycastTarget, $"{PathOf(graphic)} would block the drop under it");
         }
 
         [Test]

@@ -80,7 +80,8 @@ namespace BlastLab.Core
             var cellSize = placementSettings.CellSize;
             debrisPool.Initialize(destructionSettings);
             sandboxView.Initialize(Builder, catalog, cellSize, destructionSettings, debrisPool, materialKinds);
-            placementController.Initialize(Builder, sandboxView, catalog, cellSize);
+            placementController.Initialize(Builder, sandboxView, catalog, cellSize, placementSettings.Drag, buildPanel.TrashZone);
+            cameraRig.SetEditGestureOwner(placementController); // a press or drag on an object is not a camera gesture
             // Time.timeScale is global: always return to normal speed when leaving launch or the scene.
             TimeControl = new TimeController(new UnityTimeTarget(), Time.fixedDeltaTime);
             Builder.ModeChanged += mode => { if (mode == SandboxMode.Build) TimeControl.ResetToNormal(); };

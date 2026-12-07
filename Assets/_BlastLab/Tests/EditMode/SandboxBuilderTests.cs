@@ -155,5 +155,181 @@ namespace BlastLab.Tests
             Assert.AreEqual(GridRotation.Deg90, SandboxBuilder.Next(GridRotation.Deg0));
             Assert.AreEqual(GridRotation.Deg0, SandboxBuilder.Next(GridRotation.Deg270));
         }
+
+        // ------------------------------------------------------------ Duplicate
+
+        private static readonly ObjectId Orb = new ObjectId("charge_orb");
+
+        private static SandboxBuilder CreateBuilder(GridBounds bounds, PlacementLimits limits)
+        {
+            var catalog = new ObjectCatalog(new[]
+            {
+                new ObjectSpec(Cube, ObjectCategory.Block, DurabilityTier.Light, new GridVector(2, 2, 2)),
+                new ObjectSpec(Orb, ObjectCategory.Charge, DurabilityTier.Light, new GridVector(1, 1, 1)),
+            });
+            return new SandboxBuilder(new PlacementRules(catalog, bounds, limits), new SandboxLayout());
+        }
+
+        private PlacedObject Get(int id)
+        {
+            Assert.IsTrue(builder.Layout.TryGet(id, out var placed), $"instance {id} is in the layout");
+            return placed;
+        }
+
+        [Test]
+        public void Duplicate_PlacesCopyRightOfSource()
+        {
+            var source = PlaceCube(0);
+            Assert.AreEqual(PlacementResult.Ok, builder.Duplicate(source, out var copyId));
+
+            Assert.AreNotEqual(0, copyId);
+            Assert.AreNotEqual(source, copyId);
+            Assert.AreEqual(2, builder.Layout.Count);
+            var copy = Get(copyId);
+            Assert.AreEqual(Cube, copy.ObjectId);
+            Assert.AreEqual(new GridVector(2, 0, 0), copy.Position, "next to the source along +X by its footprint");
+            Assert.AreEqual($"add {copyId}", events[events.Count - 1]);
+        }
+
+        [Test]
+        public void Duplicate_TakesNextCandidate_WhenSpotsAreTaken()
+        {
+            var source = PlaceCube(0);
+            PlaceCube(2); // right taken
+            Assert.AreEqual(PlacementResult.Ok, builder.Duplicate(source, out var left));
+            Assert.AreEqual(new GridVector(-2, 0, 0), Get(left).Position);
+
+            Assert.AreEqual(PlacementResult.Ok, builder.Duplicate(source, out var front));
+            Assert.AreEqual(new GridVector(0, 0, 2), Get(front).Position);
+
+            Assert.AreEqual(PlacementResult.Ok, builder.Duplicate(source, out var back));
+            Assert.AreEqual(new GridVector(0, 0, -2), Get(back).Position);
+
+            Assert.AreEqual(PlacementResult.Ok, builder.Duplicate(source, out var top));
+            Assert.AreEqual(new GridVector(0, 2, 0), Get(top).Position, "on top when all four sides are taken");
+        }
+
+        [Test]
+        public void Duplicate_SearchesRings_WhenNeighboursAndTopAreTaken()
+        {
+            var limited = CreateBuilder(new GridBounds(-10, 10, -10, 10, 2), new PlacementLimits(50, 5)); // no room on top
+            limited.Place(Cube, GridVector.Zero, GridRotation.Deg0);
+            var source = limited.Layout.Objects[0].InstanceId;
+            limited.Place(Cube, new GridVector(2, 0, 0), GridRotation.Deg0);
+            limited.Place(Cube, new GridVector(-2, 0, 0), GridRotation.Deg0);
+            limited.Place(Cube, new GridVector(0, 0, 2), GridRotation.Deg0);
+            limited.Place(Cube, new GridVector(0, 0, -2), GridRotation.Deg0);
+
+            Assert.AreEqual(PlacementResult.Ok, limited.Duplicate(source, out var copyId));
+            limited.Layout.TryGet(copyId, out var copy);
+            Assert.AreEqual(new GridVector(-2, 0, -2), copy.Position, "first diagonal of ring 1 (fixed order)");
+        }
+
+        [Test]
+        public void Duplicate_CopiesRotation_AndIsNeverATarget()
+        {
+            builder.ReplaceLayout(new[] { new PlacedObject(7, Beam, GridVector.Zero, GridRotation.Deg90, isTarget: true) });
+            Assert.AreEqual(PlacementResult.Ok, builder.Duplicate(7, out var copyId));
+
+            var copy = Get(copyId);
+            Assert.AreEqual(Beam, copy.ObjectId);
+            Assert.AreEqual(GridRotation.Deg90, copy.Rotation);
+            Assert.IsFalse(copy.IsTarget);
+            Assert.AreEqual(new GridVector(1, 0, 0), copy.Position, "the rotated beam is 1 cell wide along X");
+        }
+
+        [Test]
+        public void Duplicate_NoFreeSpace_ChangesNothing()
+        {
+            var tiny = CreateBuilder(new GridBounds(0, 2, 0, 2, 2), new PlacementLimits(50, 5));
+            tiny.Place(Cube, GridVector.Zero, GridRotation.Deg0);
+            var source = tiny.Layout.Objects[0].InstanceId;
+
+            Assert.AreEqual(PlacementResult.NoFreeSpace, tiny.Duplicate(source, out var copyId));
+            Assert.AreEqual(0, copyId);
+            Assert.AreEqual(1, tiny.Layout.Count);
+            Assert.IsTrue(tiny.Undo());
+            Assert.IsFalse(tiny.CanUndo, "the refused duplicate is not recorded");
+        }
+
+        [Test]
+        public void Duplicate_RespectsChargeAndObjectLimits()
+        {
+            var charges = CreateBuilder(new GridBounds(-10, 10, -10, 10, 10), new PlacementLimits(50, 1));
+            charges.Place(Orb, GridVector.Zero, GridRotation.Deg0);
+            Assert.AreEqual(PlacementResult.TooManyCharges, charges.Duplicate(charges.Layout.Objects[0].InstanceId, out _));
+            Assert.AreEqual(1, charges.Layout.Count);
+
+            var objects = CreateBuilder(new GridBounds(-10, 10, -10, 10, 10), new PlacementLimits(1, 0));
+            objects.Place(Cube, GridVector.Zero, GridRotation.Deg0);
+            Assert.AreEqual(PlacementResult.TooManyObjects, objects.Duplicate(objects.Layout.Objects[0].InstanceId, out _));
+            Assert.AreEqual(1, objects.Layout.Count);
+        }
+
+        [Test]
+        public void Duplicate_LockedInLaunch_AndUnknownInstance()
+        {
+            var source = PlaceCube(0);
+            Assert.AreEqual(PlacementResult.UnknownInstance, builder.Duplicate(999, out _));
+
+            builder.SetMode(SandboxMode.Launch);
+            Assert.AreEqual(PlacementResult.EditingLocked, builder.Duplicate(source, out var copyId));
+            Assert.AreEqual(0, copyId);
+            Assert.AreEqual(1, builder.Layout.Count);
+        }
+
+        [Test]
+        public void Duplicate_IsOneUndoStep_RedoKeepsInstanceId()
+        {
+            var source = PlaceCube(0);
+            builder.Duplicate(source, out var copyId);
+
+            Assert.IsTrue(builder.Undo());
+            Assert.AreEqual(1, builder.Layout.Count);
+            Assert.IsFalse(builder.Layout.TryGet(copyId, out _));
+            Assert.IsTrue(builder.Layout.TryGet(source, out _), "only the copy is undone");
+
+            Assert.IsTrue(builder.Redo());
+            Assert.AreEqual(new GridVector(2, 0, 0), Get(copyId).Position, "redo restores the same instance id");
+        }
+
+        // ------------------------------------------------------------ Drag scenario
+
+        [Test]
+        public void DragMove_ManyPreviewChecks_OneMove_IsExactlyOneRecord()
+        {
+            var id = PlaceCube(0);
+            for (var i = 0; i < 100; i++)
+                builder.CanMove(id, new GridVector(i % 8, 0, 4), GridRotation.Deg0); // preview colour every frame
+            Assert.AreEqual(PlacementResult.Ok, builder.Move(id, new GridVector(4, 0, 4), GridRotation.Deg0));
+
+            Assert.IsTrue(builder.Undo());
+            Assert.AreEqual(GridVector.Zero, Get(id).Position, "one undo returns the object");
+            Assert.IsTrue(builder.Undo()); // the placement
+            Assert.IsFalse(builder.CanUndo, "the preview checks recorded nothing");
+        }
+
+        [Test]
+        public void CanMove_AndCanPlace_DoNotChangeTheLayout()
+        {
+            var a = PlaceCube(0);
+            var b = PlaceCube(4);
+            var before = new List<PlacedObject>(builder.Layout.Objects);
+            var eventsBefore = events.Count;
+
+            builder.CanMove(a, new GridVector(6, 0, 0), GridRotation.Deg90);
+            builder.CanMove(b, GridVector.Zero, GridRotation.Deg0); // overlapping
+            builder.CanPlace(Cube, new GridVector(-6, 0, 0), GridRotation.Deg0);
+            builder.CanPlace(Cube, GridVector.Zero, GridRotation.Deg0);
+
+            Assert.AreEqual(before.Count, builder.Layout.Count);
+            for (var i = 0; i < before.Count; i++)
+            {
+                Assert.AreEqual(before[i].InstanceId, builder.Layout.Objects[i].InstanceId);
+                Assert.AreEqual(before[i].Position, builder.Layout.Objects[i].Position);
+                Assert.AreEqual(before[i].Rotation, builder.Layout.Objects[i].Rotation);
+            }
+            Assert.AreEqual(eventsBefore, events.Count);
+        }
     }
 }

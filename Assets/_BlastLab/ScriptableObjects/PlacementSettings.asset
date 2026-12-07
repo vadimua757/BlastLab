@@ -17,3 +17,9 @@ MonoBehaviour:
   maxHeightCells: 40
   maxObjects: 300
   maxCharges: 20
+  longPressSeconds: 0.25
+  dragStartSlop: 0.02
+  catalogUpwardRatio: 1
+  catalogHoldSeconds: 0.3
+  ghostFingerOffset: 0.07
+  instantDragWhenSelected: 1

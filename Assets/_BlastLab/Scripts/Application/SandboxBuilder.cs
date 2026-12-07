@@ -108,11 +108,15 @@ namespace BlastLab.Application
         public PlacementResult CanMove(int instanceId, GridVector position, GridRotation rotation) =>
             Mode != SandboxMode.Build ? PlacementResult.EditingLocked : rules.CanMove(Layout, instanceId, position, rotation);
 
-        public PlacementResult Place(ObjectId id, GridVector position, GridRotation rotation)
+        public PlacementResult Place(ObjectId id, GridVector position, GridRotation rotation) =>
+            Place(id, position, rotation, out _);
+
+        private PlacementResult Place(ObjectId id, GridVector position, GridRotation rotation, out PlacedObject placed)
         {
+            placed = default;
             if (Mode != SandboxMode.Build) return PlacementResult.EditingLocked;
 
-            var result = rules.TryPlace(Layout, id, position, rotation, out var placed);
+            var result = rules.TryPlace(Layout, id, position, rotation, out placed);
             if (result == PlacementResult.Ok)
             {
                 Record(new EditRecord(EditKind.Add, default, placed));
@@ -153,6 +157,73 @@ namespace BlastLab.Application
             Record(new EditRecord(EditKind.Remove, removed, default));
             ObjectRemoved?.Invoke(instanceId);
             return PlacementResult.Ok;
+        }
+
+        /// <summary>
+        /// Places a copy of an object (same item and rotation, never a challenge target) on the nearest free spot
+        /// next to it: right, left, front, back, on top, then rings of footprint-sized steps around it on the same
+        /// level (up to <see cref="DuplicateSearchRings"/>). The search order is fixed, so the result is
+        /// deterministic. One undo step. Limits (object count, charges) are reported as soon as they are hit;
+        /// <see cref="PlacementResult.NoFreeSpace"/> when every candidate is taken or outside the build area.
+        /// </summary>
+        public PlacementResult Duplicate(int instanceId, out int newInstanceId)
+        {
+            newInstanceId = 0;
+            if (Mode != SandboxMode.Build) return PlacementResult.EditingLocked;
+            if (!Layout.TryGet(instanceId, out var source)) return PlacementResult.UnknownInstance;
+            if (!Catalog.TryGet(source.ObjectId, out var spec)) return PlacementResult.UnknownObject;
+
+            var size = spec.GetFootprint(source.Rotation);
+            var p = source.Position;
+            PlacementResult result;
+
+            if (TryDuplicateAt(source, new GridVector(p.X + size.X, p.Y, p.Z), out result, out newInstanceId) ||
+                TryDuplicateAt(source, new GridVector(p.X - size.X, p.Y, p.Z), out result, out newInstanceId) ||
+                TryDuplicateAt(source, new GridVector(p.X, p.Y, p.Z + size.Z), out result, out newInstanceId) ||
+                TryDuplicateAt(source, new GridVector(p.X, p.Y, p.Z - size.Z), out result, out newInstanceId) ||
+                TryDuplicateAt(source, new GridVector(p.X, p.Y + size.Y, p.Z), out result, out newInstanceId))
+                return result;
+
+            for (var ring = 1; ring <= DuplicateSearchRings; ring++)
+            {
+                for (var dz = -ring; dz <= ring; dz++)
+                {
+                    for (var dx = -ring; dx <= ring; dx++)
+                    {
+                        var ax = dx < 0 ? -dx : dx;
+                        var az = dz < 0 ? -dz : dz;
+                        if ((ax > az ? ax : az) != ring) continue;   // only the ring itself
+                        if (ring == 1 && (dx == 0 || dz == 0)) continue; // the four sides were tried first
+                        var cell = new GridVector(p.X + dx * size.X, p.Y, p.Z + dz * size.Z);
+                        if (TryDuplicateAt(source, cell, out result, out newInstanceId)) return result;
+                    }
+                }
+            }
+
+            return PlacementResult.NoFreeSpace;
+        }
+
+        /// <summary>How many rings of footprint-sized steps <see cref="Duplicate"/> searches around the object.</summary>
+        public const int DuplicateSearchRings = 6;
+
+        // True when the search is over: the copy was placed (Ok) or a limit makes every other spot fail too.
+        private bool TryDuplicateAt(PlacedObject source, GridVector cell, out PlacementResult result, out int newInstanceId)
+        {
+            newInstanceId = 0;
+            result = rules.CanPlace(Layout, source.ObjectId, cell, source.Rotation);
+            switch (result)
+            {
+                case PlacementResult.Ok:
+                    result = Place(source.ObjectId, cell, source.Rotation, out var copy);
+                    newInstanceId = copy.InstanceId;
+                    return true;
+                case PlacementResult.TooManyObjects:
+                case PlacementResult.TooManyCharges:
+                case PlacementResult.UnknownObject:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         public bool Undo()

@@ -7,7 +7,8 @@ using UnityEngine.UI;
 namespace BlastLab.Presentation
 {
     /// <summary>
-    /// Sandbox UI. Build mode: catalog buttons (generated from the catalog), Undo, Redo, Rotate, Delete.
+    /// Sandbox UI. Build mode: catalog buttons (generated from the catalog), Undo, Redo, Rotate, Delete, Duplicate
+    /// and the trash zone for drag & drop.
     /// Launch mode: Reset (same launch again), Slow (slow motion) and Pause. Always:
     /// the Build/Launch switch and a short hint when an action is refused.
     /// </summary>
@@ -20,6 +21,7 @@ namespace BlastLab.Presentation
         [SerializeField] private Button redoButton;
         [SerializeField] private Button rotateButton;
         [SerializeField] private Button deleteButton;
+        [SerializeField] private Button duplicateButton;
         [SerializeField] private Button modeButton;
         [SerializeField] private Text modeLabel;
         [SerializeField] private Button resetButton;
@@ -34,6 +36,8 @@ namespace BlastLab.Presentation
         [SerializeField] private ThemedButton pauseThemed;
         [Tooltip("Shown and hidden together with the hint (the hint with its background panel). Empty = the hint text's own object.")]
         [SerializeField] private GameObject hintRoot;
+        [Tooltip("Drop zone that deletes a dragged object; shown only while dragging one.")]
+        [SerializeField] private TrashZoneView trashZone;
         [SerializeField, Min(0.5f)] private float hintSeconds = 2f;
 
         private readonly List<CatalogButtonView> catalogButtons = new List<CatalogButtonView>();
@@ -43,6 +47,9 @@ namespace BlastLab.Presentation
         private float hintHideTime;
 
         public int CatalogButtonCount => catalogButtons.Count;
+
+        /// <summary>The trash zone for drag and drop, or null when the scene has none.</summary>
+        public ITrashZone TrashZone => trashZone != null ? trashZone : null;
 
         private GameObject HintObject => hintRoot != null ? hintRoot : hintText.gameObject;
 
@@ -56,7 +63,7 @@ namespace BlastLab.Presentation
             foreach (var config in catalog.Objects)
             {
                 var button = Instantiate(catalogButtonPrefab, catalogContent);
-                button.Bind(config, id => placement.SelectItem(id));
+                button.Bind(config, id => placement.SelectItem(id), placement);
                 catalogButtons.Add(button);
             }
 
@@ -64,6 +71,7 @@ namespace BlastLab.Presentation
             redoButton.onClick.AddListener(OnRedo);
             rotateButton.onClick.AddListener(placement.RotateAction);
             deleteButton.onClick.AddListener(placement.DeleteSelected);
+            if (duplicateButton != null) duplicateButton.onClick.AddListener(placement.DuplicateSelected);
             modeButton.onClick.AddListener(ToggleMode);
             resetButton.onClick.AddListener(OnReset);
             slowButton.onClick.AddListener(time.ToggleSlow);
@@ -91,6 +99,7 @@ namespace BlastLab.Presentation
             redoButton.onClick.RemoveAllListeners();
             rotateButton.onClick.RemoveAllListeners();
             deleteButton.onClick.RemoveAllListeners();
+            if (duplicateButton != null) duplicateButton.onClick.RemoveAllListeners();
             modeButton.onClick.RemoveAllListeners();
             resetButton.onClick.RemoveAllListeners();
             slowButton.onClick.RemoveAllListeners();
@@ -127,6 +136,7 @@ namespace BlastLab.Presentation
             redoButton.interactable = builder.CanRedo;
             rotateButton.interactable = building && (placement.ActiveItem.HasValue || placement.SelectedInstance != 0);
             deleteButton.interactable = building && placement.SelectedInstance != 0;
+            if (duplicateButton != null) duplicateButton.interactable = building && placement.SelectedInstance != 0;
             modeLabel.text = building ? "Launch" : "Build";
 
             // Each mode shows only its own tools.
@@ -134,6 +144,7 @@ namespace BlastLab.Presentation
             redoButton.gameObject.SetActive(building);
             rotateButton.gameObject.SetActive(building);
             deleteButton.gameObject.SetActive(building);
+            if (duplicateButton != null) duplicateButton.gameObject.SetActive(building);
             resetButton.gameObject.SetActive(!building);
             slowButton.gameObject.SetActive(!building);
             pauseButton.gameObject.SetActive(!building);
@@ -163,6 +174,7 @@ namespace BlastLab.Presentation
                 case PlacementResult.TooManyObjects: return "Object limit reached";
                 case PlacementResult.TooManyCharges: return "Blast Orb limit reached";
                 case PlacementResult.EditingLocked: return "Switch to Build to edit";
+                case PlacementResult.NoFreeSpace: return "No free spot nearby";
                 default: return "Can't do that here";
             }
         }
