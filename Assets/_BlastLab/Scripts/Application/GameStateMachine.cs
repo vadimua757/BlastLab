@@ -4,7 +4,8 @@ namespace BlastLab.Application
 {
     /// <summary>
     /// Minimal top-level state machine. Plain C# (no MonoBehaviour), created by the composition root (Core) and driven by <see cref="GameFlow"/>.
-    /// Allowed transitions: None → MainMenu, MainMenu ↔ Sandbox. Does not load scenes itself.
+    /// Allowed transitions: None → MainMenu, MainMenu ↔ Sandbox, MainMenu ↔ ChallengeSelect ↔ Challenge.
+    /// Does not load scenes itself.
     /// </summary>
     public sealed class GameStateMachine
     {
@@ -20,8 +21,10 @@ namespace BlastLab.Application
             switch (Current)
             {
                 case GameState.None: return next == GameState.MainMenu;
-                case GameState.MainMenu: return next == GameState.Sandbox;
+                case GameState.MainMenu: return next == GameState.Sandbox || next == GameState.ChallengeSelect;
                 case GameState.Sandbox: return next == GameState.MainMenu;
+                case GameState.ChallengeSelect: return next == GameState.MainMenu || next == GameState.Challenge;
+                case GameState.Challenge: return next == GameState.ChallengeSelect;
                 default: return false;
             }
         }

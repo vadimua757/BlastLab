@@ -16,5 +16,11 @@ namespace BlastLab.Domain
 
         /// <summary>No free spot was found next to the object (duplicating).</summary>
         NoFreeSpace = 8,
+
+        /// <summary>The object belongs to the challenge's start structure and cannot be edited.</summary>
+        ObjectLocked = 9,
+
+        /// <summary>This item cannot be placed here (for example, only allowed charges in a challenge).</summary>
+        NotAllowed = 10,
     }
 }

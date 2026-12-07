@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db6487c98b31b024dbbe34dd8e1a3464, type: 3}
+  m_Name: challenge_02_wall
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.ChallengeConfig
+  id: challenge_02_wall
+  displayName: Wall
+  startObjects:
+  - objectId: block_brick
+    cell: {x: -6, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: -4, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: -2, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: 0, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: 2, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: 4, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: -6, y: 1, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: -4, y: 1, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: -2, y: 1, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: 0, y: 1, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: 2, y: 1, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: 4, y: 1, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: -6, y: 2, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_brick
+    cell: {x: -4, y: 2, z: 0}
+    rotation: 0
+    isTarget: 1
+  - objectId: block_brick
+    cell: {x: -2, y: 2, z: 0}
+    rotation: 0
+    isTarget: 1
+  - objectId: block_brick
+    cell: {x: 0, y: 2, z: 0}
+    rotation: 0
+    isTarget: 1
+  - objectId: block_brick
+    cell: {x: 2, y: 2, z: 0}
+    rotation: 0
+    isTarget: 1
+  - objectId: block_brick
+    cell: {x: 4, y: 2, z: 0}
+    rotation: 0
+    isTarget: 0
+  maxCharges: 3
+  requiredTargetShare: 0.75
+  twoStarCharges: 2
+  threeStarCharges: 1
+  allowedCharges:
+  - {fileID: 11400000, guid: 57625022b5451ab48b6b18b4ef76165a, type: 2}
+  - {fileID: 11400000, guid: 99a09e74d12f03c42ae0c8cc1b084c9b, type: 2}
+  - {fileID: 11400000, guid: d4be2981bcfeecb4c9071cec6da78c42, type: 2}

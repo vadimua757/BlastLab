@@ -51,6 +51,9 @@ namespace BlastLab.Presentation
         /// <summary>True while physics moves the block (it was hit or lost its support).</summary>
         public bool IsAwake => body != null && !body.isKinematic;
 
+        /// <summary>Squared speed of an awake, unbroken block; 0 while it holds still. Does not allocate.</summary>
+        public float SpeedSqr => IsAwake && gameObject.activeSelf ? body.linearVelocity.sqrMagnitude : 0f;
+
         public void Initialize(int instanceId, BlockIntegrity blockIntegrity, GridVector unrotatedSize, float gridCellSize,
             DebrisPool pool, DestructionSettings destructionSettings, FractureSet fractureSet, MaterialKindSettings.Kind kindSettings)
         {

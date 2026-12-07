@@ -17,10 +17,18 @@ namespace BlastLab.Presentation
     {
         [Tooltip("Parent for spawned objects. Defaults to this transform.")]
         [SerializeField] private Transform objectsRoot;
+        [Tooltip("Challenge levels: shown above every target object (no collider). Empty = targets are not marked.")]
+        [SerializeField] private GameObject targetMarkerPrefab;
+        [Tooltip("Gap between the top of a target and its marker, world units.")]
+        [SerializeField, Min(0f)] private float targetMarkerGap = 0.35f;
 
         private readonly Dictionary<int, PlacedObjectView> views = new Dictionary<int, PlacedObjectView>();
         private readonly Dictionary<int, DestructibleBlock> blocks = new Dictionary<int, DestructibleBlock>();
         private readonly Dictionary<int, BlastCharge> charges = new Dictionary<int, BlastCharge>();
+        // Target markers (challenge levels, a handful): instance id, marker (child of the target), half target height.
+        private readonly List<int> markerIds = new List<int>();
+        private readonly List<Transform> markers = new List<Transform>();
+        private readonly List<float> markerHalfHeights = new List<float>();
         private SandboxBuilder builder;
         private ObjectCatalogConfig catalog;
         private float cellSize;
@@ -36,6 +44,24 @@ namespace BlastLab.Presentation
         public event Action<Vector3, Vector3, MaterialKind> BlockShattered;
 
         public int SpawnedCount => views.Count;
+
+        /// <summary>The layout shown (challenge authoring captures it); null before <see cref="Initialize"/>.</summary>
+        public SandboxLayout CurrentLayout => builder?.Layout;
+
+        /// <summary>Target markers currently spawned (challenge levels).</summary>
+        public int TargetMarkerCount => markers.Count;
+
+        /// <summary>Squared speed of the fastest awake, unbroken block (0 if none). Does not allocate.</summary>
+        public float MaxAwakeBlockSpeedSqr()
+        {
+            var max = 0f;
+            foreach (var block in blocks.Values)
+            {
+                var speed = block.SpeedSqr;
+                if (speed > max) max = speed;
+            }
+            return max;
+        }
 
         public void Initialize(SandboxBuilder sandboxBuilder, ObjectCatalogConfig catalogConfig, float gridCellSize,
             DestructionSettings settings, DebrisPool pool, MaterialKindSettings kinds)
@@ -66,6 +92,31 @@ namespace BlastLab.Presentation
             builder.ObjectRemoved -= Despawn;
             builder.ModeChanged -= OnModeChanged;
             builder.LaunchRestarted -= OnLaunchRestarted;
+        }
+
+        /// <summary>
+        /// World bounds of the layout as placed (grid footprints, not the moving bodies): false when it is empty.
+        /// Used to frame the camera on a challenge level.
+        /// </summary>
+        public bool TryGetLayoutBounds(out Bounds bounds)
+        {
+            bounds = default;
+            if (builder == null) return false;
+            var any = false;
+            var objects = builder.Layout.Objects;
+            for (var i = 0; i < objects.Count; i++)
+            {
+                var placed = objects[i];
+                if (!builder.Catalog.TryGet(placed.ObjectId, out var spec)) continue;
+                var footprint = spec.GetFootprint(placed.Rotation);
+                var size = new Vector3(footprint.X, footprint.Y, footprint.Z) * cellSize;
+                var pivot = GridPlacementMath.PivotPosition(placed.Position, footprint, cellSize);
+                var box = new Bounds(pivot + Vector3.up * (size.y * 0.5f), size);
+                if (any) bounds.Encapsulate(box);
+                else bounds = box;
+                any = true;
+            }
+            return any;
         }
 
         public bool TryGetView(int instanceId, out PlacedObjectView view) => views.TryGetValue(instanceId, out view);
@@ -115,6 +166,44 @@ namespace BlastLab.Presentation
             }
 
             Move(placed);
+            if (placed.IsTarget) AddTargetMarker(placed.InstanceId, instance, spec);
+        }
+
+        // A marker floats above the target and goes away with it (child object: hidden when the target breaks).
+        private void AddTargetMarker(int instanceId, GameObject instance, ObjectSpec spec)
+        {
+            if (targetMarkerPrefab == null || spec == null) return;
+            var marker = Instantiate(targetMarkerPrefab, instance.transform).transform;
+            marker.name = "TargetMarker";
+            markerIds.Add(instanceId);
+            markers.Add(marker);
+            markerHalfHeights.Add(spec.Size.Y * cellSize * 0.5f);
+            PlaceMarker(markers.Count - 1);
+        }
+
+        // Markers stay upright above their target while it tilts or topples: a few transforms, no allocations.
+        private void LateUpdate()
+        {
+            for (var i = 0; i < markers.Count; i++)
+                if (markers[i].parent.gameObject.activeInHierarchy) PlaceMarker(i);
+        }
+
+        // World up from the target's centre: above its top when upright, never inside it when tilted.
+        private void PlaceMarker(int index)
+        {
+            var owner = markers[index].parent;
+            var halfHeight = markerHalfHeights[index];
+            var center = owner.position + owner.rotation * new Vector3(0f, halfHeight, 0f);
+            markers[index].SetPositionAndRotation(center + Vector3.up * (halfHeight + targetMarkerGap), Quaternion.identity);
+        }
+
+        private void RemoveTargetMarker(int instanceId)
+        {
+            var index = markerIds.IndexOf(instanceId);
+            if (index < 0) return;
+            markerIds.RemoveAt(index);
+            markers.RemoveAt(index);
+            markerHalfHeights.RemoveAt(index);
         }
 
         private void OnBlockBroken(int instanceId) => BlockBroken?.Invoke(instanceId);
@@ -170,6 +259,7 @@ namespace BlastLab.Presentation
                 blocks.Remove(instanceId);
             }
             charges.Remove(instanceId);
+            RemoveTargetMarker(instanceId);
             Destroy(view.gameObject);
         }
     }

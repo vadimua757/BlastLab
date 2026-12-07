@@ -38,6 +38,11 @@ namespace BlastLab.Application
                 error = "Switch to Build to load a layout.";
                 return false;
             }
+            if (builder.Restrictions.IsActive)
+            {
+                error = "Layouts cannot be loaded in a challenge.";
+                return false;
+            }
             if (!repository.TryLoad(slot, out var layout, out error)) return false;
             skipped = layout.UnreadableCount + builder.ReplaceLayout(layout.Objects);
             return true;

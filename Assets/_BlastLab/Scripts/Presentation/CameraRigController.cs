@@ -195,6 +195,30 @@ namespace BlastLab.Presentation
         private bool IsOverUi(Vector2 screenPosition) => ui.IsOverUi(screenPosition);
 
         /// <summary>
+        /// Frames a structure (a challenge level's start objects): the camera turns to <paramref name="yaw"/> and
+        /// moves so that <paramref name="bounds"/> (its bounding sphere times <paramref name="margin"/>, 1.2 = 20 % room)
+        /// is centred in and fits <paramref name="freeViewport"/> — the part of the screen not covered by UI
+        /// (viewport rect, 0..1). The orbit target stays on the rig's target height, on the view ray through the
+        /// centre of the screen; target and distance are clamped to the rig's limits. Pitch stays.
+        /// Called explicitly by the composition root; the free sandbox keeps its start view.
+        /// </summary>
+        public void FrameBounds(Bounds bounds, float margin, float yaw, Rect freeViewport)
+        {
+            if (orbit == null) return;
+            var view = GetComponent<Camera>();
+            var radius = bounds.extents.magnitude * Mathf.Max(1f, margin);
+            if (!OrbitFraming.TrySolve(bounds.center, radius, yaw, orbit.Pitch, view.fieldOfView, Mathf.Max(0.01f, view.aspect),
+                    freeViewport, settings.TargetHeight, out var targetX, out var targetZ, out var distance))
+            {
+                OrbitFraming.TrySolve(bounds.center, radius, yaw, orbit.Pitch, view.fieldOfView, Mathf.Max(0.01f, view.aspect),
+                    new Rect(0f, 0f, 1f, 1f), settings.TargetHeight, out targetX, out targetZ, out distance);
+            }
+            orbit.Frame(targetX, targetZ, distance, yaw);
+            yawVelocity = pitchVelocity = 0f;
+            ApplyToTransform();
+        }
+
+        /// <summary>
         /// Adds camera shake, 0..1 ("trauma"). Shake strength is trauma squared, so small hits stay subtle,
         /// and it fades out over time. Several blasts add up but never exceed 1.
         /// </summary>

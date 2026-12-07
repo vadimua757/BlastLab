@@ -20,6 +20,21 @@ namespace BlastLab.Tests
         }
 
         [Test]
+        public void ChallengeStates_MenuToSelectToChallengeAndBack()
+        {
+            var sm = new GameStateMachine();
+            sm.ChangeTo(GameState.MainMenu);
+            sm.ChangeTo(GameState.ChallengeSelect);
+            Assert.IsFalse(sm.CanChangeTo(GameState.Sandbox));
+            sm.ChangeTo(GameState.Challenge);
+            Assert.IsFalse(sm.CanChangeTo(GameState.MainMenu), "a level goes back to the list first");
+            Assert.IsFalse(sm.CanChangeTo(GameState.Sandbox));
+            sm.ChangeTo(GameState.ChallengeSelect);
+            sm.ChangeTo(GameState.MainMenu);
+            Assert.IsFalse(sm.CanChangeTo(GameState.Challenge), "no level straight from the menu");
+        }
+
+        [Test]
         public void InvalidTransition_Throws()
         {
             var sm = new GameStateMachine();

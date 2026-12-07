@@ -37,6 +37,8 @@ namespace BlastLab.Tests
         [TestCase(UiColorRole.TextOnAccent, UiColorRole.AccentPressed, 3f)]
         [TestCase(UiColorRole.TextPrimary, UiColorRole.Danger, 3f)]
         [TestCase(UiColorRole.TextPrimary, UiColorRole.Background, 4.5f)]
+        [TestCase(UiColorRole.TextPrimary, UiColorRole.Disabled, 4.5f)]
+        [TestCase(UiColorRole.TextSecondary, UiColorRole.Disabled, 4.5f)]
         public void DefaultPalette_IsReadable(UiColorRole text, UiColorRole back, float minimum)
         {
             var ratio = UiContrast.Ratio(theme.Get(text), theme.Get(back));

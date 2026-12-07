@@ -58,6 +58,43 @@ namespace BlastLab.Application
             TargetZ = Clamp(TargetZ - right * sin + forward * cos, -limits.PanExtent, limits.PanExtent);
         }
 
+        /// <summary>
+        /// Looks at a ground point from a given distance (level framing). Target and distance are clamped to the
+        /// limits; the angles stay; inertia stops.
+        /// </summary>
+        public void Frame(float targetX, float targetZ, float distance)
+        {
+            TargetX = Clamp(targetX, -limits.PanExtent, limits.PanExtent);
+            TargetZ = Clamp(targetZ, -limits.PanExtent, limits.PanExtent);
+            if (!float.IsNaN(distance)) Distance = Clamp(distance, limits.MinDistance, limits.MaxDistance);
+            StopInertia();
+        }
+
+        /// <summary>Like <see cref="Frame(float, float, float)"/>, and also turns the camera to <paramref name="yaw"/> (degrees). Pitch stays.</summary>
+        public void Frame(float targetX, float targetZ, float distance, float yaw)
+        {
+            Yaw = WrapAngle(yaw);
+            Frame(targetX, targetZ, distance);
+        }
+
+        /// <summary>
+        /// Distance at which a sphere of <paramref name="radius"/> around the look-at point fits a perspective view
+        /// with the given vertical field of view (degrees) and aspect (width / height), times <paramref name="margin"/>
+        /// (≥ 1 leaves room around it). The narrower of the two view angles decides. Not clamped.
+        /// </summary>
+        public static float FitDistance(float radius, float verticalFovDegrees, float aspect, float margin)
+        {
+            if (radius < 0f) throw new ArgumentOutOfRangeException(nameof(radius));
+            if (!(verticalFovDegrees > 0f && verticalFovDegrees < 180f)) throw new ArgumentOutOfRangeException(nameof(verticalFovDegrees));
+            if (!(aspect > 0f)) throw new ArgumentOutOfRangeException(nameof(aspect));
+            if (!(margin > 0f)) throw new ArgumentOutOfRangeException(nameof(margin));
+
+            var halfVertical = verticalFovDegrees * 0.5f * (MathF.PI / 180f);
+            var halfHorizontal = MathF.Atan(MathF.Tan(halfVertical) * aspect);
+            var halfAngle = MathF.Min(halfVertical, halfHorizontal);
+            return radius * margin / MathF.Sin(halfAngle);
+        }
+
         /// <summary>Starts inertia: the camera keeps turning at this speed (deg/s) and slows down in <see cref="Tick"/>.</summary>
         public void SetRotationVelocity(float yawPerSecond, float pitchPerSecond)
         {

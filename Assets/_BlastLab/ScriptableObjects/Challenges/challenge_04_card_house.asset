@@ -1,0 +1,168 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db6487c98b31b024dbbe34dd8e1a3464, type: 3}
+  m_Name: challenge_04_card_house
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.ChallengeConfig
+  id: challenge_04_card_house
+  displayName: Card House
+  startObjects:
+  - objectId: prop_cardboard_box
+    cell: {x: -7, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -7, y: 0, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -4, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -4, y: 0, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -2, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -2, y: 0, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 1, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 1, y: 0, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 3, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 3, y: 0, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 6, y: 0, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 6, y: 0, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_plank
+    cell: {x: -7, y: 1, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_plank
+    cell: {x: -2, y: 1, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_plank
+    cell: {x: 3, y: 1, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -7, y: 2, z: 0}
+    rotation: 0
+    isTarget: 1
+  - objectId: prop_cardboard_box
+    cell: {x: -4, y: 2, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -4, y: 2, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -2, y: 2, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -2, y: 2, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 1, y: 2, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 1, y: 2, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 3, y: 2, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 3, y: 2, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 6, y: 2, z: 1}
+    rotation: 0
+    isTarget: 1
+  - objectId: block_plank
+    cell: {x: -5, y: 3, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: block_plank
+    cell: {x: 1, y: 3, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -5, y: 4, z: 0}
+    rotation: 0
+    isTarget: 1
+  - objectId: prop_cardboard_box
+    cell: {x: -2, y: 4, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -2, y: 4, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 1, y: 4, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 1, y: 4, z: 1}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: 4, y: 4, z: 1}
+    rotation: 0
+    isTarget: 1
+  - objectId: block_plank
+    cell: {x: -2, y: 5, z: 0}
+    rotation: 0
+    isTarget: 0
+  - objectId: prop_cardboard_box
+    cell: {x: -2, y: 6, z: 0}
+    rotation: 0
+    isTarget: 1
+  - objectId: prop_cardboard_box
+    cell: {x: 1, y: 6, z: 1}
+    rotation: 0
+    isTarget: 1
+  maxCharges: 5
+  requiredTargetShare: 0.66
+  twoStarCharges: 3
+  threeStarCharges: 2
+  allowedCharges:
+  - {fileID: 11400000, guid: bec52f7c61e6c584ea30b2dff4b604a1, type: 2}
+  - {fileID: 11400000, guid: 57625022b5451ab48b6b18b4ef76165a, type: 2}

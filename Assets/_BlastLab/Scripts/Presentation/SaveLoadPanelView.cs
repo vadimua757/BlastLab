@@ -24,6 +24,7 @@ namespace BlastLab.Presentation
 
         private LayoutSaveService saves;
         private SandboxBuilder builder;
+        private bool available = true;
 
         /// <summary>True from Open until Close (also while the window is still fading).</summary>
         public bool IsOpen => windowTransition != null ? windowTransition.IsShown : window != null && window.activeSelf;
@@ -54,9 +55,18 @@ namespace BlastLab.Presentation
             closeButton.onClick.RemoveListener(Close);
         }
 
+        /// <summary>Challenge levels have no saves: false hides the "Saves" button and closes the window.</summary>
+        public void SetAvailable(bool value)
+        {
+            available = value;
+            if (builder != null) OnModeChanged(builder.Mode);
+        }
+
+        public bool IsAvailable => available;
+
         public void Open()
         {
-            if (builder.Mode != SandboxMode.Build) return;
+            if (!available || builder.Mode != SandboxMode.Build) return;
             statusText.text = string.Empty;
             ShowWindow();
             Refresh();
@@ -120,9 +130,9 @@ namespace BlastLab.Presentation
 
         private void OnModeChanged(SandboxMode mode)
         {
-            var building = mode == SandboxMode.Build;
-            openButton.gameObject.SetActive(building);
-            if (!building) Close();
+            var show = available && mode == SandboxMode.Build;
+            openButton.gameObject.SetActive(show);
+            if (!show) Close();
         }
     }
 }

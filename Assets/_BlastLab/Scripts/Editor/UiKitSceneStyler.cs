@@ -11,7 +11,8 @@ namespace BlastLab.Editor
 {
     /// <summary>
     /// Applies the UI kit (<see cref="UiTheme"/> + Themed* components) to the MainMenu and Sandbox scenes and to the
-    /// catalog button prefab, and wires the views' UI kit fields. Idempotent: a second run changes nothing.
+    /// catalog button prefab, and wires the views' UI kit fields. Also builds the challenge screens
+    /// (<see cref="UiKitChallengeStyling"/>) after creating missing challenge assets. Idempotent: a second run changes nothing.
     /// Objects are found through the views' serialized fields, so renaming scene objects does not break it.
     /// Headless: -executeMethod BlastLab.Editor.UiKitSceneStyler.Apply
     /// </summary>
@@ -22,6 +23,12 @@ namespace BlastLab.Editor
         public const string CatalogButtonPrefabPath = "Assets/_BlastLab/Prefabs/UI/CatalogButton.prefab";
         /// <summary>The shell (menu + Back) draws over the Sandbox canvas.</summary>
         public const int ShellSortingOrder = 10;
+        /// <summary>Modal windows (Settings, Saves, level result) draw over the shell and every other canvas.</summary>
+        public const int WindowSortingOrder = 20;
+        /// <summary>Gap between the dev performance overlay and the screen corner (reference pixels).</summary>
+        public const float OverlayInset = 20f;
+        /// <summary>Stats text width kept while the numbers change, so the overlay does not jitter.</summary>
+        public const float OverlayStatsMinWidth = 340f;
 
         private const float ToolsWidth = 240f;
         private const float ToolsMargin = 20f;
@@ -52,6 +59,7 @@ namespace BlastLab.Editor
         {
             // Sheet + theme first: opening a scene later must not trigger an import that reloads objects.
             UiKitSpriteGenerator.EnsureGenerated();
+            ChallengeAssetBuilder.EnsureAssets();
             AssetDatabase.SaveAssets();
 
             StyleCatalogButtonPrefab();
@@ -139,6 +147,7 @@ namespace BlastLab.Editor
 
             Button(playButton, theme, UiButtonStyle.Primary, UiIcon.Play);
             Button(settingsButton, theme, UiButtonStyle.Secondary, UiIcon.Settings);
+            UiKitChallengeStyling.StyleChallengesButton(shell, safeArea, playButton, settingsButton, theme);
 
             var menuTransition = Transition(menu.gameObject, theme, null, startHidden: false);
             SetRef(shell, "menuTransition", menuTransition);
@@ -146,6 +155,9 @@ namespace BlastLab.Editor
             IconButton(GetRef<Button>(shell, "backButton"), theme, UiIcon.Back);
 
             StyleSettings(settings, theme);
+
+            UiKitChallengeStyling.StyleChallengeSelect(shell, theme);
+            UiKitChallengeStyling.WireMainMenu(scene, shell);
         }
 
         private static void StyleSettings(SettingsPanelView settings, UiTheme theme)
@@ -246,6 +258,12 @@ namespace BlastLab.Editor
             StyleBuildPanel(build, theme);
             StyleSaveLoad(FindInScene<SaveLoadPanelView>(scene), theme);
             StylePerformanceOverlay(FindInScene<PerformanceOverlayView>(scene), theme);
+
+            var safeArea = (RectTransform)build.transform.Find("SafeArea")
+                           ?? throw new InvalidOperationException("BuildCanvas has no SafeArea");
+            var hud = UiKitChallengeStyling.StyleChallengeHud(safeArea, theme);
+            var result = UiKitChallengeStyling.StyleChallengeResult(build.GetComponent<Canvas>(), theme);
+            UiKitChallengeStyling.WireSandbox(scene, hud, result);
         }
 
         private static void StyleBuildPanel(BuildPanelView build, UiTheme theme)
@@ -417,22 +435,41 @@ namespace BlastLab.Editor
             Button(button, theme, style, icon);
         }
 
+        /// <summary>
+        /// Development builds only: a compact panel in the top-right corner (above the tools column) that hugs the
+        /// one-line stats and the Bench button. Own canvas: the stats text changes twice a second.
+        /// </summary>
         private static void StylePerformanceOverlay(PerformanceOverlayView overlay, UiTheme theme)
         {
-            // Development builds only. Own canvas: the stats text changes twice a second.
+            var rect = (RectTransform)overlay.transform;
+            Rect(rect, TopRight, TopRight, TopRight, new Vector2(-OverlayInset, -OverlayInset), rect.sizeDelta);
             NestedCanvas(overlay.gameObject, raycaster: true);
             Panel(overlay.gameObject, theme, UiColorRole.Surface, blocksInput: false);
-
-            var bench = GetRef<Button>(overlay, "benchButton");
-            var benchWidth = 160f;
-            Rect((RectTransform)bench.transform, TopRight, TopRight, TopRight, new Vector2(-8f, -8f),
-                new Vector2(benchWidth, theme.ButtonHeight));
-            Button(bench, theme, UiButtonStyle.Secondary, UiIcon.None, UiTextStyle.Caption);
+            var row = Ensure<HorizontalLayoutGroup>(overlay.gameObject);
+            row.padding = new RectOffset(16, 8, 8, 8);
+            row.spacing = 12f;
+            row.childAlignment = TextAnchor.MiddleRight;
+            row.childControlWidth = true;
+            row.childControlHeight = true;
+            row.childForceExpandWidth = false;
+            row.childForceExpandHeight = false;
+            var fitter = Ensure<ContentSizeFitter>(overlay.gameObject);
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             var stats = GetRef<Text>(overlay, "label");
+            Place(stats.transform, 0);
             RemoveOutlineEffect(stats.gameObject);
-            Stretch(stats.rectTransform, new Vector2(16f, 8f), new Vector2(-(benchWidth + 24f), -8f));
+            Size(stats.gameObject, OverlayStatsMinWidth, -1f, -1f, -1f);
             Text(stats, theme, UiTextStyle.Caption, UiColorRole.TextPrimary);
+            stats.alignment = TextAnchor.MiddleLeft;
+            stats.horizontalOverflow = HorizontalWrapMode.Overflow;
+            stats.verticalOverflow = VerticalWrapMode.Overflow;
+
+            var bench = GetRef<Button>(overlay, "benchButton");
+            Place(bench.transform, 1);
+            Size(bench.gameObject, 160f, 160f, theme.ButtonHeight, theme.ButtonHeight);
+            Button(bench, theme, UiButtonStyle.Secondary, UiIcon.None, UiTextStyle.Caption);
         }
 
         // ---------------------------------------------------------------- Windows (Settings, Saves)
@@ -446,16 +483,18 @@ namespace BlastLab.Editor
         }
 
         /// <summary>
-        /// Window = full-screen scrim that swallows taps + its own canvas and raycaster + fade/slide of the box.
+        /// Window = full-screen scrim that swallows taps + its own canvas (sorted above all other UI) and raycaster +
+        /// fade/slide of a box that fits its rows.
         /// Direct texts of the box are its title (the status text is styled by the caller).
         /// </summary>
         private static void StyleWindow(GameObject window, RectTransform box, Text status, UiTheme theme)
         {
             // Plain rectangle: a rounded sprite would show rounded corners at the screen edges.
             Panel(window, theme, UiColorRole.Scrim, blocksInput: true, rounded: false);
-            NestedCanvas(window, raycaster: true);
+            SortedCanvas(window, WindowSortingOrder);
             Transition(window, theme, box, startHidden: true);
             Panel(box.gameObject, theme, UiColorRole.Surface, blocksInput: true);
+            FitHeightToContent(box);
 
             foreach (Transform child in box)
             {

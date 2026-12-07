@@ -204,6 +204,31 @@ namespace BlastLab.Editor
             return canvas;
         }
 
+        /// <summary>
+        /// A nested canvas with its own sorting order: drawn (and hit-tested) above every canvas of a lower order,
+        /// whatever its place in the hierarchy — used by modal windows so their scrim covers all other UI.
+        /// </summary>
+        public static Canvas SortedCanvas(GameObject go, int sortingOrder)
+        {
+            var canvas = Ensure<Canvas>(go);
+            // Through the serialized fields: the Canvas.overrideSorting setter is ignored while the window is inactive
+            // (an inactive canvas counts as a root canvas).
+            var serialized = new SerializedObject(canvas);
+            serialized.FindProperty("m_OverrideSorting").boolValue = true;
+            serialized.FindProperty("m_SortingOrder").intValue = sortingOrder;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            Ensure<GraphicRaycaster>(go);
+            return canvas;
+        }
+
+        /// <summary>A window box that grows to its vertical layout (no empty space under the last row).</summary>
+        public static void FitHeightToContent(RectTransform box)
+        {
+            var fitter = Ensure<ContentSizeFitter>(box.gameObject);
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+
         public static ScreenTransition Transition(GameObject go, UiTheme theme, RectTransform panel, bool startHidden)
         {
             Ensure<CanvasGroup>(go);

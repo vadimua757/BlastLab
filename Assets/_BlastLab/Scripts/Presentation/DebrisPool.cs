@@ -102,6 +102,20 @@ namespace BlastLab.Presentation
                 fragment.localScale, velocity, angularVelocity);
         }
 
+        /// <summary>Squared speed of the fastest visible piece (0 if none). Does not allocate.</summary>
+        public float MaxActiveSpeedSqr()
+        {
+            if (objects == null || ActiveCount == 0) return 0f;
+            var max = 0f;
+            for (var i = 0; i < objects.Length; i++)
+            {
+                if (!objects[i].activeSelf) continue;
+                var speed = bodies[i].linearVelocity.sqrMagnitude;
+                if (speed > max) max = speed;
+            }
+            return max;
+        }
+
         /// <summary>Hides all pieces (used when returning to build mode or restarting).</summary>
         public void ReleaseAll()
         {

@@ -24,7 +24,7 @@ Assets/_BlastLab/
 | BlastLab.Presentation | Application, Simulation, Domain, UnityEngine.UI, Unity.InputSystem |
 | BlastLab.Infrastructure | Domain, Application |
 | BlastLab.Core | Domain, Application, Presentation, Simulation, Infrastructure (composition root: GameBootstrapper, SandboxBootstrapper, SceneLoader, AppSettings, SavePaths, PreferencesApplier) |
-| BlastLab.Editor (Editor) | Domain, Simulation, Presentation, UnityEngine.UI (PlayFromMainMenu; UiKit* — меню BlastLab ▸ UI; FractureGenerator — меню BlastLab ▸ Generate Fracture Sets) |
+| BlastLab.Editor (Editor) | Domain, Simulation, Presentation, UnityEngine.UI (PlayFromMainMenu; UiKit* — меню BlastLab ▸ UI; FractureGenerator — меню BlastLab ▸ Generate Fracture Sets; Challenge* — меню BlastLab ▸ Challenges і Validate Challenges) |
 | BlastLab.Tests (Editor) | усі модулі |
 | BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation, Simulation, Infrastructure, UnityEngine.UI, Unity.InputSystem |
 
@@ -162,3 +162,33 @@ File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application I
 - Формат має `formatVersion`. Змінюючи формат: збільшити `JsonLayoutRepository.CurrentFormatVersion` і зареєструвати крок у `SaveMigrator` (JSON версії N → N + 1). Файл новішої версії не завантажується й не перезаписується.
 - Об'єкти, яких уже немає в каталозі або які не проходять правила розміщення, пропускаються (гравець бачить кількість).
 - **Головне меню ▸ Settings:** якість графіки (кнопка перебирає Auto → Low → Medium → High → (PC на ПК) → Auto), гучність, вібрація, чутливість камери (0.5–2). Застосовуються одразу, на диск — при закритті вікна. Формат `settings.json` — версія 2; файл версії 1 (прапорець high quality) читається як Auto.
+
+## Челенджі (TASK 012)
+- **Головне меню ▸ Challenges** — список рівнів (картки: назва, найкращі 0–3 зірки, замок). Рівень 1 відкритий завжди, кожен наступний — після хоча б 1 зірки на попередньому. Back (кнопка або Android back) — на рівень вище: рівень → список → меню.
+- Рівень — сцена Sandbox з правилами челенджу (`BuildRestrictions`): стартова споруда заблокована (не можна рухати, обертати, видаляти, копіювати), у каталозі лише дозволені заряди, ліміт зарядів рівня, Launch — лише з хоча б одним зарядом. Saves, Bench і debug-тап «розбити блок» вимкнені; кнопки Reset у Launch немає.
+- Одна спроба = один Launch: усі розставлені заряди вважаються використаними. Мета — розбити потрібну частку **цілей** (позначені помаранчевим кільцем; ціль зараховується, лише коли розбита). Спроба завершується, щойно цілей достатньо, або коли сцена «вляглася» (`SettleDetector`: немає вибухів у черзі, усе майже нерухоме `settleQuietSeconds`, або таймаут) — після останнього заряду, або (якщо інші заряди гравець так і не підірвав) коли вляглася й від останнього вибуху минуло `unexplodedGraceSeconds`. До першого вибуху таймауту немає. Restart у рівні недоступний — лише Retry.
+- Зірки — за кількістю зарядів: ≤ `threeStarCharges` → 3, ≤ `twoStarCharges` → 2, інакше 1. Вікно результату: зірки, «New best!», Next / Retry / Levels; у HUD — заряди, цілі X/N і Retry.
+- Прогрес — `Application.persistentDataPath/challenges.json` (найкращі зірки й найменше зарядів на рівень; атомарний запис з `.bak`, `formatVersion` = 1, `JsonChallengeProgressRepository`). Пишеться лише при покращенні рекорду. Записи рівнів, яких уже немає в каталозі, зберігаються.
+
+Структура:
+```
+Scripts/Domain/Challenges        ChallengeSpec, ChallengeProgress, StarRating, ChallengeResult/Record, ChallengeProgressData, ChallengeCatalog, ChallengeValidator
+Scripts/Application              BuildRestrictions, SettleDetector, ChallengeSession, ChallengeRunner, ChallengeProgressService
+Scripts/Infrastructure           JsonChallengeProgressRepository (+ DTO)
+Scripts/Presentation             ChallengeConfig / ChallengeCatalogConfig / ChallengeSettings (SO), ChallengeSelectView, ChallengeCardView, ChallengeHudView, ChallengeResultView
+Scripts/Core                     ChallengeEntry; GameBootstrapper (каталог, прогрес), SandboxBootstrapper.EnterChallenge
+ScriptableObjects/Challenges     ChallengeCatalog.asset, ChallengeSettings.asset, challenge_01_tower … challenge_04_card_house.asset
+Prefabs/Challenge/TargetMarker   кільце над ціллю (unlit, без колайдера, шар Ignore Raycast)
+```
+
+### Як додати рівень
+1. **Assets ▸ Create ▸ BlastLab ▸ Challenge** у `ScriptableObjects/Challenges` (`id` — малі латинські літери, цифри, `_`; після релізу не змінювати — він у файлі прогресу).
+2. **BlastLab ▸ Challenges ▸ Authoring…** → виберіть рівень → Play (сцена MainMenu → Play, або Sandbox) → збудуйте споруду у вільному режимі → **Capture layout from Play mode** (заряди не копіюються; позначки цілей об'єктів, що не зрушили, зберігаються) → виділіть об'єкти в Hierarchy/Scene → **Mark selected as targets**.
+3. У рівні задайте `maxCharges` (1–5), `requiredTargetShare` (0.5–1, округлення вгору), `twoStarCharges` / `threeStarCharges` (3★ ≤ 2★ ≤ max) і `allowedCharges` (порожньо = усі заряди).
+4. Додайте рівень у `ChallengeCatalog.asset` (порядок = порядок відкриття) і запустіть **BlastLab ▸ UI ▸ Apply UI Kit to Scenes** — додасть картку в список.
+5. Перевірка: **BlastLab ▸ Validate Challenges** і Test Runner (`ChallengeAssetTests`, `ChallengePlayModeTests`, `ChallengeBalanceTests`). Тест `Levels_MatchTheAgreedDesign` фіксує погоджені параметри чотирьох рівнів — оновіть його разом зі зміною дизайну.
+6. Баланс: додайте рівень у `ChallengeBalanceTests` (PlayMode) — **еталонний розв'язок на 3★** (має вигравати 3★ у 10 із 10 запусків) і **явно погану спробу** (має програвати). Змінили розкладку рівня — оновіть розв'язки там.
+- **Нічого не ставте прямо на ціль**: маркер цілі висить над її верхом і сховається в об'єкті, що стоїть на ній. Validate Challenges і вікно Authoring показують це як попередження; `ShippedLevels_HaveNothingOnTopOfATarget` не пропускає такі рівні в релізні ассети.
+- **Невибухлі заряди**: один запуск = одна спроба, усі розміщені заряди вважаються витраченими. Поки частина зарядів ще не підірвана, спроба оцінюється лише коли сцена вляглася **і** від останнього вибуху минуло `unexplodedGraceSeconds` (6 с ігрового часу) — гравець встигає підірвати наступний; після останнього заряду діє звичайне правило «вляглася».
+- Камера рівня автоматично наводиться на стартову споруду (межі об'єктів, запас `cameraFramingMargin`, у межах min/max дистанції камери); вільна пісочниця не змінюється.
+- **BlastLab ▸ Challenges ▸ Create Missing Assets** створює відсутні ассети (налаштування, 4 рівні з поточними даними — `ChallengeAssetBuilder.Fill`, каталог, маркер); наявні не перезаписує. Змінили рівень вручну — оновіть і `Fill` (`AssetBuilder_RecreatesTheShippedLevels` це перевіряє). Таймінги «вляглася» / пауза на наступний заряд / затримка результату / рамка камери — `ChallengeSettings.asset`.

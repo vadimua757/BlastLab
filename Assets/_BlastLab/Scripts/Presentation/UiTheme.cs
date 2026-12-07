@@ -14,7 +14,7 @@ namespace BlastLab.Presentation
     {
         [Header("Palette")]
         [SerializeField] private Color background = new Color32(0x12, 0x15, 0x1A, 0xFF);
-        [SerializeField] private Color surface = new Color32(0x1C, 0x21, 0x28, 0xF2);
+        [SerializeField] private Color surface = new Color32(0x1C, 0x21, 0x28, 0xFF);
         [SerializeField] private Color surfaceRaised = new Color32(0x2A, 0x31, 0x3B, 0xFF);
         [SerializeField] private Color accent = new Color32(0xF2, 0x8C, 0x26, 0xFF);
         [SerializeField] private Color accentPressed = new Color32(0xC8, 0x6C, 0x14, 0xFF);
@@ -22,7 +22,9 @@ namespace BlastLab.Presentation
         [SerializeField] private Color textPrimary = new Color32(0xF2, 0xF4, 0xF7, 0xFF);
         [SerializeField] private Color textSecondary = new Color32(0xA9, 0xB1, 0xBD, 0xFF);
         [SerializeField] private Color textOnAccent = new Color32(0x14, 0x17, 0x1C, 0xFF);
-        [SerializeField] private Color disabled = new Color32(0x5A, 0x61, 0x6B, 0xB3);
+        [Tooltip("Body of a disabled button (locked level card, tools with nothing to act on): opaque and darker than " +
+                 "SurfaceRaised, so it reads as muted. Linear colour space: a translucent grey would look lighter instead.")]
+        [SerializeField] private Color disabled = new Color32(0x22, 0x27, 0x2E, 0xFF);
         [SerializeField] private Color scrim = new Color32(0x00, 0x00, 0x00, 0x99);
 
         [Header("Text")]

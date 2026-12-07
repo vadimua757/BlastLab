@@ -158,7 +158,39 @@ namespace BlastLab.Tests
             Wired<BuildPanelView>(problems, "modeThemed", "slowThemed", "pauseThemed", "hintRoot", "duplicateButton", "trashZone");
             Wired<TrashZoneView>(problems, "panel");
             Wired<CatalogButtonView>(problems, "themed");
+            Wired<ShellView>(problems, "challengesButton", "challengeSelectScreen");
+            Wired<ChallengeSelectView>(problems, "backButton");
+            Wired<ChallengeCardView>(problems, "button", "nameText", "starsRoot", "lockIcon");
+            Wired<ChallengeHudView>(problems, "nameText", "chargesText", "targetsText", "retryButton");
+            Wired<ChallengeResultView>(problems, "window", "windowTransition", "titleText", "newBestLabel", "infoText",
+                "nextButton", "retryButton", "menuButton");
             Assert.IsEmpty(problems, "Unset UI kit fields");
+        }
+
+        [Test]
+        public void ChallengeScreens_StartHidden_AndHaveThreeStars()
+        {
+            var select = Single<ChallengeSelectView>();
+            Assert.IsFalse(select.gameObject.activeSelf, "the level list opens from the menu");
+            Assert.AreEqual(4, select.CardCount, "one card per level of the catalog");
+            Assert.IsFalse(Single<ChallengeHudView>().gameObject.activeSelf, "free sandbox has no level HUD");
+            var result = Single<ChallengeResultView>();
+            var window = new SerializedObject(result).FindProperty("window").objectReferenceValue as GameObject;
+            Assert.IsNotNull(window);
+            Assert.IsFalse(window.activeSelf, "the result window opens after an attempt");
+
+            var problems = new List<string>();
+            foreach (var card in All<ChallengeCardView>()) StarsOf(card, problems);
+            StarsOf(result, problems);
+            Assert.IsEmpty(problems);
+        }
+
+        private static void StarsOf(Component view, List<string> problems)
+        {
+            var stars = new SerializedObject(view).FindProperty("stars");
+            if (stars.arraySize != ChallengeCardView.MaxStars) problems.Add($"{PathOf(view)}: {stars.arraySize} stars");
+            for (var i = 0; i < stars.arraySize; i++)
+                if (stars.GetArrayElementAtIndex(i).objectReferenceValue == null) problems.Add($"{PathOf(view)}: star {i} unset");
         }
 
         [Test]
@@ -179,6 +211,123 @@ namespace BlastLab.Tests
             Assert.IsNotNull(menu);
             Assert.AreEqual(shell.transform, menu.transform.parent, "MenuScreen is full screen (outside the safe area)");
             Assert.IsNotNull(menu.GetComponentInChildren<SafeAreaFitter>(true), "menu content keeps a safe area");
+        }
+
+        [Test]
+        public void ModalWindows_SortAboveEveryOtherCanvas()
+        {
+            var windows = Windows();
+            Assert.AreEqual(3, windows.Count, "Settings, Saves and the level result");
+            var problems = new List<string>();
+            foreach (var window in windows)
+            {
+                var canvas = window.GetComponent<Canvas>();
+                if (canvas == null || !canvas.overrideSorting) { problems.Add($"{PathOf(window.transform)}: no own sorting"); continue; }
+                if (canvas.sortingOrder != UiKitSceneStyler.WindowSortingOrder) problems.Add($"{PathOf(canvas)}: order {canvas.sortingOrder}");
+                if (window.GetComponent<GraphicRaycaster>() == null) problems.Add($"{PathOf(canvas)}: no raycaster");
+                foreach (var other in All<Canvas>())
+                {
+                    if (windows.Contains(other.gameObject)) continue;
+                    // Root canvases and nested ones with their own order compete with the window; others draw with their root.
+                    var isRoot = other.transform.parent == null || other.transform.parent.GetComponentInParent<Canvas>(true) == null;
+                    if ((isRoot || other.overrideSorting) && other.sortingOrder >= canvas.sortingOrder)
+                        problems.Add($"{PathOf(other)} (order {other.sortingOrder}) would draw over {PathOf(canvas)}");
+                }
+            }
+            Assert.IsEmpty(problems);
+        }
+
+        [Test]
+        public void ModalWindows_AreOpaqueBoxesOverAScrim_ThatFitTheirRows()
+        {
+            var problems = new List<string>();
+            foreach (var window in Windows())
+            {
+                var scrim = window.GetComponent<ThemedPanel>();
+                if (scrim == null || scrim.Role != UiColorRole.Scrim) problems.Add($"{PathOf(window.transform)}: no scrim");
+                var box = window.transform.Find("Box");
+                var panel = box != null ? box.GetComponent<ThemedPanel>() : null;
+                if (panel == null) { problems.Add($"{PathOf(window.transform)}: no themed Box"); continue; }
+                // The project renders in linear colour space: a 95 % box still shows bright UI behind it at ~25 %
+                // brightness, so window boxes must be fully opaque.
+                if (theme.Get(panel.Role).a < 1f) problems.Add($"{PathOf(panel)}: role {panel.Role} alpha {theme.Get(panel.Role).a}");
+                var fitter = box.GetComponent<ContentSizeFitter>();
+                if (fitter == null || fitter.verticalFit != ContentSizeFitter.FitMode.PreferredSize)
+                    problems.Add($"{PathOf(panel)}: height does not fit the rows");
+                else
+                    problems.AddRange(EmptySpaceBelowRows(window, (RectTransform)box));
+            }
+            Assert.IsEmpty(problems);
+        }
+
+        /// <summary>Lays the window out (shown for a moment) and checks that the last row ends at the bottom padding.</summary>
+        private static IEnumerable<string> EmptySpaceBelowRows(GameObject window, RectTransform box)
+        {
+            var wasActive = window.activeSelf;
+            window.SetActive(true);
+            try
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(box);
+                var column = box.GetComponent<VerticalLayoutGroup>();
+                var lowest = float.MaxValue;
+                foreach (RectTransform child in box)
+                {
+                    var element = child.GetComponent<LayoutElement>();
+                    if (!child.gameObject.activeSelf || (element != null && element.ignoreLayout)) continue;
+                    lowest = Mathf.Min(lowest, child.localPosition.y + child.rect.yMin);
+                }
+                var gap = lowest - box.rect.yMin;
+                if (column != null && gap > column.padding.bottom + 2f)
+                    return new[] { $"{PathOf(box)}: {gap:0} px empty under the last row (padding {column.padding.bottom})" };
+                return Array.Empty<string>();
+            }
+            finally
+            {
+                window.SetActive(wasActive);
+            }
+        }
+
+        [Test]
+        public void DisabledButtons_LookMutedNotBrighter()
+        {
+            // Locked level cards and inactive tools: an opaque body darker than an enabled Secondary button.
+            var disabled = theme.Get(UiColorRole.Disabled);
+            Assert.AreEqual(1f, disabled.a, "translucent grey looks lighter in linear colour space");
+            Assert.Less(UiContrast.RelativeLuminance(disabled), UiContrast.RelativeLuminance(theme.Get(UiColorRole.SurfaceRaised)));
+            Assert.Less(UiContrast.RelativeLuminance(disabled), UiContrast.RelativeLuminance(theme.Get(UiColorRole.TextSecondary)),
+                "the lock icon stands out on a locked card");
+        }
+
+        [Test]
+        public void PerformanceOverlay_IsACompactTopRightPanel()
+        {
+            var overlay = Single<PerformanceOverlayView>();
+            var rect = (RectTransform)overlay.transform;
+            Assert.AreEqual(Vector2.one, rect.anchorMin, "anchored to the top-right corner");
+            Assert.AreEqual(Vector2.one, rect.anchorMax);
+            Assert.AreEqual(Vector2.one, rect.pivot);
+            var fitter = overlay.GetComponent<ContentSizeFitter>();
+            Assert.IsNotNull(fitter, "hugs its content");
+            Assert.AreEqual(ContentSizeFitter.FitMode.PreferredSize, fitter.horizontalFit);
+            Assert.AreEqual(ContentSizeFitter.FitMode.PreferredSize, fitter.verticalFit);
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
+            Assert.LessOrEqual(rect.rect.width, 640f, "width with the Bench button (reference pixels)");
+            Assert.LessOrEqual(rect.rect.height, theme.ButtonHeight + 24f, "one row: stats + Bench");
+        }
+
+        private List<GameObject> Windows()
+        {
+            var windows = new List<GameObject>();
+            foreach (var view in All<SettingsPanelView>()) AddWindow(view, windows);
+            foreach (var view in All<SaveLoadPanelView>()) AddWindow(view, windows);
+            foreach (var view in All<ChallengeResultView>()) AddWindow(view, windows);
+            return windows;
+        }
+
+        private static void AddWindow(Component view, List<GameObject> windows)
+        {
+            if (new SerializedObject(view).FindProperty("window").objectReferenceValue is GameObject window) windows.Add(window);
         }
 
         [Test]

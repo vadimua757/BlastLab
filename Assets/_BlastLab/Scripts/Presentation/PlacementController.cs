@@ -314,9 +314,9 @@ namespace BlastLab.Presentation
             session.BeginMoveInstance(placed.InstanceId, placed.Rotation, position, placed.InstanceId == SelectedInstance);
         }
 
-        // The single place that decides whether an object may be picked up (challenge mode will narrow it).
+        // The single place that decides whether an object may be picked up: never a challenge's locked start structure.
         private bool CanStartMove(int instanceId) =>
-            builder.Mode == SandboxMode.Build && builder.Layout.TryGet(instanceId, out _);
+            builder.Mode == SandboxMode.Build && !builder.IsLocked(instanceId) && builder.Layout.TryGet(instanceId, out _);
 
         // ------------------------------------------------------------------ Drag
 

@@ -45,6 +45,9 @@ namespace BlastLab.Presentation
             builder.LaunchRestarted -= OnLaunchRestarted;
         }
 
+        /// <summary>True while an orb is scheduled to go off (chain reaction delay).</summary>
+        public bool HasPendingDetonations => queue.PendingCount > 0;
+
         /// <summary>Sets the orb off now. Ignored outside launch mode or if it already went off.</summary>
         public void Detonate(BlastCharge charge) => Schedule(charge, Time.time);
 

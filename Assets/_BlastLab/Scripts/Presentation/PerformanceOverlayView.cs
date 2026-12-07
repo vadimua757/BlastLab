@@ -54,10 +54,16 @@ namespace BlastLab.Presentation
             if (benchButton != null) benchButton.onClick.RemoveListener(StartBenchmark);
         }
 
+        /// <summary>Challenge levels hide the Bench button (it would replace the level's layout).</summary>
+        public void SetBenchAvailable(bool available)
+        {
+            if (benchButton != null) benchButton.gameObject.SetActive(available);
+        }
+
         /// <summary>Runs the benchmark once for every quality level in the build, then returns to the current level.</summary>
         public void StartBenchmark()
         {
-            if (!running && builder != null) StartCoroutine(RunAllLevels());
+            if (!running && builder != null && !builder.Restrictions.IsActive) StartCoroutine(RunAllLevels());
         }
 
         private IEnumerator RunAllLevels()

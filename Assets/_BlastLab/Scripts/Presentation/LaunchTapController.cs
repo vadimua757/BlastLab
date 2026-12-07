@@ -24,12 +24,18 @@ namespace BlastLab.Presentation
         private bool pressActive;
         private bool pressCancelled;
         private Vector2 pressStart;
+        private bool debugBreakAllowed = true;
 
         public void Initialize(SandboxBuilder sandboxBuilder, BlastController blastController)
         {
             builder = sandboxBuilder;
             blasts = blastController;
         }
+
+        /// <summary>Challenge levels turn the debug "tap breaks a block" off: targets must be broken by charges.</summary>
+        public void SetDebugBreakAllowed(bool allowed) => debugBreakAllowed = allowed;
+
+        public bool IsDebugBreakAllowed => debugBreakAllowed;
 
         private void OnEnable() => EnhancedTouch.EnhancedTouchSupport.Enable();
 
@@ -99,7 +105,7 @@ namespace BlastLab.Presentation
                 return;
             }
 
-            if (!debugBreakOnTap || !(UnityEngine.Application.isEditor || Debug.isDebugBuild)) return;
+            if (!debugBreakOnTap || !debugBreakAllowed || !(UnityEngine.Application.isEditor || Debug.isDebugBuild)) return;
 
             var body = hit.collider.attachedRigidbody;
             if (body != null && body.TryGetComponent<DestructibleBlock>(out var block)) block.Break();

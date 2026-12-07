@@ -9,7 +9,8 @@ namespace BlastLab.Core
 {
     /// <summary>
     /// Composition root of the Sandbox scene: builds the catalog, placement rules and <see cref="SandboxBuilder"/>
-    /// from the configs and hands them to the views. Everything is wired explicitly here.
+    /// from the configs and hands them to the views. Everything is wired explicitly here. The scene starts as the
+    /// free sandbox; the shell turns it into a challenge level with <see cref="EnterChallenge"/>.
     /// </summary>
     public sealed class SandboxBootstrapper : MonoBehaviour
     {
@@ -29,6 +30,12 @@ namespace BlastLab.Core
         [SerializeField] private CameraRigController cameraRig;
         [SerializeField] private SaveLoadPanelView saveLoadPanel;
         [SerializeField] private PerformanceOverlayView performanceOverlay;
+        [Header("Challenges")]
+        [SerializeField] private ChallengeSettings challengeSettings;
+        [SerializeField] private ChallengeHudView challengeHud;
+        [SerializeField] private ChallengeResultView challengeResult;
+        [Tooltip("The scene's sun: level framing keeps it behind the camera, so the structure is seen from its lit side.")]
+        [SerializeField] private Light sun;
 
         /// <summary>The sandbox editing service, created on Awake.</summary>
         public SandboxBuilder Builder { get; private set; }
@@ -39,8 +46,13 @@ namespace BlastLab.Core
         /// <summary>Slow motion and pause, created on Awake.</summary>
         public TimeController TimeControl { get; private set; }
 
+        /// <summary>The challenge being played; null in the free sandbox.</summary>
+        public ChallengeRunner Challenge { get; private set; }
+
         private AutoQualityController autoQuality;
         private BackStack backStack;
+        private ChallengeEntry challengeEntry;
+        private float challengeSampleTime;
 
         /// <summary>
         /// Called by the shell's composition root once this scene is loaded inside the game flow: the scene's windows
@@ -102,6 +114,10 @@ namespace BlastLab.Core
             saveLoadPanel.Initialize(Saves, Builder);
             performanceOverlay.Initialize(Builder, sandboxView, blastController, debrisPool); // hides itself in release builds
 
+            // Free sandbox until the shell calls EnterChallenge.
+            if (challengeHud != null) challengeHud.gameObject.SetActive(false);
+            if (challengeResult != null) challengeResult.Hide(instant: true);
+
             // Auto quality steps down on phones that cannot keep the frame rate; desktop and manual choices stay as set.
             if (preferences.IsAutoQuality && UnityEngine.Application.isMobilePlatform)
             {
@@ -110,15 +126,143 @@ namespace BlastLab.Core
             }
         }
 
+        /// <summary>
+        /// Turns this scene into a challenge level and loads <see cref="ChallengeEntry.ChallengeId"/>: no saves, no
+        /// benchmark, no debug tap-to-break; the level HUD and result window take over. Once per scene load.
+        /// Returns false (and logs) when the level cannot start; the caller then returns to the level list.
+        /// </summary>
+        public bool EnterChallenge(ChallengeEntry entry)
+        {
+            if (entry == null || Builder == null || Challenge != null) return false;
+            if (challengeSettings == null || challengeHud == null || challengeResult == null)
+            {
+                Debug.LogError("SandboxBootstrapper: challenge settings, HUD or result window is not assigned.", this);
+                return false;
+            }
+
+            challengeEntry = entry;
+            saveLoadPanel.SetAvailable(false);
+            performanceOverlay.SetBenchAvailable(false);
+            launchTap.SetDebugBreakAllowed(false);
+
+            Challenge = new ChallengeRunner(Builder, entry.Catalog, entry.Progress, challengeSettings.CreateSettleDetector);
+            Challenge.LevelLoaded += OnLevelLoaded;
+            Challenge.Finished += OnChallengeFinished;
+            Builder.ModeChanged += OnChallengeModeChanged;
+            sandboxView.BlockBroken += OnBlockBroken;
+            blastController.ChargeDetonated += OnChargeDetonated;
+            challengeHud.RetryClicked += OnRetry;
+            challengeResult.NextClicked += OnNext;
+            challengeResult.RetryClicked += OnRetry;
+            challengeResult.MenuClicked += OnMenu;
+            challengeResult.Hide(instant: true);
+            challengeHud.gameObject.SetActive(true);
+
+            if (Challenge.TryLoad(entry.ChallengeId, out var error)) return true;
+            Debug.LogError($"SandboxBootstrapper: {error}", this);
+            return false;
+        }
+
+        private void OnLevelLoaded(ChallengeSpec spec)
+        {
+            var name = challengeEntry.Config.TryGetConfig(spec.Id, out var config) ? config.DisplayName : spec.Id;
+            challengeHud.Bind(Challenge.Session, name);
+            challengeResult.Hide(instant: true);
+            TimeControl.ResetToNormal();
+            challengeSampleTime = 0f;
+            FrameLevel();
+            challengeEntry.Flow.SetActiveChallenge(spec.Id);
+        }
+
+        /// <summary>
+        /// Frames the start structure (the default view is made for the whole free-sandbox area): from the sun-lit side,
+        /// inside the part of the screen the HUD, catalog, tools and dev overlay leave free.
+        /// </summary>
+        private void FrameLevel()
+        {
+            if (!sandboxView.TryGetLayoutBounds(out var bounds)) return;
+            var sunForward = sun != null ? sun.transform.forward : Vector3.down;
+            var yaw = OrbitFraming.YawWithLightBehind(sunForward, challengeSettings.CameraYawFromSun);
+            var free = UiViewport.Free(buildPanel.CatalogRect, buildPanel.ToolsRect, (RectTransform)challengeHud.transform,
+                (RectTransform)performanceOverlay.transform);
+            cameraRig.FrameBounds(bounds, challengeSettings.CameraFramingMargin, yaw, free);
+        }
+
+        private void OnChallengeFinished(ChallengeResult result, bool improved)
+        {
+            if (Challenge.LastSaveError != null) Debug.LogWarning($"SandboxBootstrapper: progress not saved: {Challenge.LastSaveError}", this);
+            challengeResult.Show(result, improved, Challenge.HasNext, challengeSettings.ResultDelaySeconds);
+        }
+
+        // Back to build (Build button, Retry, Next): a result that is up or still waiting no longer applies.
+        private void OnChallengeModeChanged(SandboxMode mode)
+        {
+            if (mode == SandboxMode.Build && challengeResult.IsShown) challengeResult.Hide(instant: false);
+        }
+
+        private void OnBlockBroken(int instanceId) => Challenge.NotifyBlockBroken(instanceId);
+
+        private void OnChargeDetonated(int instanceId, Vector3 center, int powerLevel, BlastProfile profile) =>
+            Challenge.NotifyChargeDetonated(instanceId);
+
+        private void OnRetry()
+        {
+            challengeResult.Hide(instant: false);
+            Challenge.Retry();
+        }
+
+        // A next level that cannot start must not leave the player in a half-loaded level: back to the level list,
+        // like the shell does when the first level fails.
+        private void OnNext()
+        {
+            if (Challenge.TryLoadNext(out var error)) return;
+            Debug.LogError($"SandboxBootstrapper: {error} Back to the level list.", this);
+            challengeResult.Hide(instant: true);
+            challengeEntry.Flow.TryReturnToChallengeSelect();
+        }
+
+        private void OnMenu() => challengeEntry.Flow.TryReturnToChallengeSelect();
+
         private void Update()
         {
             autoQuality?.Tick(Time.unscaledDeltaTime);
+            TickChallenge();
+        }
+
+        // The scene is sampled every few frames of game time (paused = no time passes): fastest block or debris piece.
+        private void TickChallenge()
+        {
+            var session = Challenge?.Session;
+            if (session == null || !session.IsAttemptActive)
+            {
+                challengeSampleTime = 0f;
+                return;
+            }
+            challengeSampleTime += Time.deltaTime;
+            if (challengeSampleTime < challengeSettings.SampleInterval) return;
+            var speedSqr = Mathf.Max(sandboxView.MaxAwakeBlockSpeedSqr(), debrisPool.MaxActiveSpeedSqr());
+            Challenge.Tick(challengeSampleTime, Mathf.Sqrt(speedSqr), blastController.HasPendingDetonations);
+            challengeSampleTime = 0f;
         }
 
         private void OnDestroy()
         {
             DisconnectBack();
             TimeControl?.ResetToNormal();
+            if (Challenge == null) return;
+            Challenge.LevelLoaded -= OnLevelLoaded;
+            Challenge.Finished -= OnChallengeFinished;
+            Builder.ModeChanged -= OnChallengeModeChanged;
+            Challenge.Dispose();
+            if (sandboxView != null) sandboxView.BlockBroken -= OnBlockBroken;
+            if (blastController != null) blastController.ChargeDetonated -= OnChargeDetonated;
+            if (challengeHud != null) challengeHud.RetryClicked -= OnRetry;
+            if (challengeResult != null)
+            {
+                challengeResult.NextClicked -= OnNext;
+                challengeResult.RetryClicked -= OnRetry;
+                challengeResult.MenuClicked -= OnMenu;
+            }
         }
     }
 }

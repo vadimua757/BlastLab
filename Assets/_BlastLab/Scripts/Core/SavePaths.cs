@@ -10,5 +10,8 @@ namespace BlastLab.Core
         public static string LayoutFolder => Path.Combine(UnityEngine.Application.persistentDataPath, "saves");
 
         public static string PreferencesFile => Path.Combine(UnityEngine.Application.persistentDataPath, "settings.json");
+
+        /// <summary>Best stars and fewest charges per challenge level (TASK 012).</summary>
+        public static string ChallengeProgressFile => Path.Combine(UnityEngine.Application.persistentDataPath, "challenges.json");
     }
 }

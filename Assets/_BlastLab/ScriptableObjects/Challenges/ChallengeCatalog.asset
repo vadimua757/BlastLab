@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f94e407597937f74eb1dd616e74636c4, type: 3}
+  m_Name: ChallengeCatalog
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.ChallengeCatalogConfig
+  levels:
+  - {fileID: 11400000, guid: c3ba2c4a1dee6b1488577f1acc267141, type: 2}
+  - {fileID: 11400000, guid: 2dac2a25405bc114294965c20bbfabd2, type: 2}
+  - {fileID: 11400000, guid: b6d50a2c5660a90498943f184044c138, type: 2}
+  - {fileID: 11400000, guid: b797df7d8328536438030acd8528a663, type: 2}

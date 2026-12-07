@@ -38,6 +38,13 @@ namespace BlastLab.Domain
             if (targetIds.Contains(instanceId)) destroyedTargets.Add(instanceId);
         }
 
+        /// <summary>Starts the attempt over: no charges used, no targets down. Does not allocate.</summary>
+        public void Reset()
+        {
+            ChargesUsed = 0;
+            destroyedTargets.Clear();
+        }
+
         /// <summary>
         /// Completed as soon as enough targets are down. Failed only when no charges are left and the scene
         /// has settled (<paramref name="simulationSettled"/>), so debris still falling can still count.

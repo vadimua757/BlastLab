@@ -40,30 +40,103 @@ namespace BlastLab.Application
         /// </summary>
         public event Action LaunchRestarted;
 
+        /// <summary>Raised when <see cref="Restrictions"/> change (a challenge starts or a layout replaces it).</summary>
+        public event Action RestrictionsChanged;
+
         public SandboxLayout Layout { get; }
         public ObjectCatalog Catalog => rules.Catalog;
         public SandboxMode Mode { get; private set; } = SandboxMode.Build;
 
+        /// <summary>Extra rules of a challenge; <see cref="BuildRestrictions.None"/> in the free sandbox.</summary>
+        public BuildRestrictions Restrictions { get; private set; } = BuildRestrictions.None;
+
         public bool CanUndo => Mode == SandboxMode.Build && undoStack.Count > 0;
         public bool CanRedo => Mode == SandboxMode.Build && redoStack.Count > 0;
 
+        /// <summary>False when the restrictions need a charge for a launch and none is placed.</summary>
+        public bool CanLaunch => !Restrictions.RequireChargeToLaunch || CountCharges() > 0;
+
+        /// <summary>Switches mode. Entering launch is ignored while <see cref="CanLaunch"/> is false.</summary>
         public void SetMode(SandboxMode mode)
         {
             if (Mode == mode) return;
+            if (mode == SandboxMode.Launch && !CanLaunch) return;
             Mode = mode;
             ModeChanged?.Invoke(mode);
             HistoryChanged?.Invoke();
         }
 
         /// <summary>
+        /// Applies challenge rules (or <see cref="BuildRestrictions.None"/>). Build mode only. Clears undo/redo, so an
+        /// earlier edit cannot be undone past the new rules.
+        /// </summary>
+        public void SetRestrictions(BuildRestrictions restrictions)
+        {
+            if (restrictions == null) throw new ArgumentNullException(nameof(restrictions));
+            if (Mode != SandboxMode.Build) throw new InvalidOperationException("Restrictions can only be changed in build mode.");
+            undoStack.Clear();
+            redoStack.Clear();
+            var changed = Restrictions != restrictions;
+            Restrictions = restrictions;
+            if (changed) RestrictionsChanged?.Invoke();
+            HistoryChanged?.Invoke();
+        }
+
+        /// <summary>True if the instance is part of a challenge's locked start structure.</summary>
+        public bool IsLocked(int instanceId) => Restrictions.IsLocked(instanceId);
+
+        /// <summary>True if the catalog item may be placed under the current restrictions (unknown items: false).</summary>
+        public bool IsAllowed(ObjectId id) => Catalog.TryGet(id, out var spec) && Restrictions.Allows(id, spec.Category);
+
+        /// <summary>Charges in the layout. Does not allocate.</summary>
+        public int CountCharges()
+        {
+            var count = 0;
+            var objects = Layout.Objects;
+            for (var i = 0; i < objects.Count; i++)
+                if (Catalog.TryGet(objects[i].ObjectId, out var spec) && spec.Category == ObjectCategory.Charge)
+                    count++;
+            return count;
+        }
+
+        /// <summary>
+        /// Removes every object that is not locked (in a challenge: the charges the player placed), raising
+        /// <see cref="ObjectRemoved"/> for each, and clears undo/redo. Build mode only. Returns how many were removed.
+        /// </summary>
+        public int ClearUnlocked()
+        {
+            if (Mode != SandboxMode.Build) throw new InvalidOperationException("Objects can only be cleared in build mode.");
+            var removed = 0;
+            for (var i = Layout.Count - 1; i >= 0; i--)
+            {
+                var id = Layout.Objects[i].InstanceId;
+                if (Restrictions.IsLocked(id)) continue;
+                Layout.Remove(id, out _);
+                ObjectRemoved?.Invoke(id);
+                removed++;
+            }
+            undoStack.Clear();
+            redoStack.Clear();
+            HistoryChanged?.Invoke();
+            return removed;
+        }
+
+        /// <summary>
         /// Replaces everything with the given objects (loading a save). Each object is checked against the current
         /// rules: unknown ids, overlaps, out-of-bounds or duplicate instance ids are left out. Instance ids and
-        /// challenge targets are kept. Clears undo/redo. Build mode only. Returns how many objects were left out.
+        /// challenge targets are kept. Clears undo/redo and the restrictions (back to the free sandbox).
+        /// Build mode only. Returns how many objects were left out.
         /// </summary>
         public int ReplaceLayout(IEnumerable<PlacedObject> objects)
         {
             if (objects == null) throw new ArgumentNullException(nameof(objects));
             if (Mode != SandboxMode.Build) throw new InvalidOperationException("Layouts can only be replaced in build mode.");
+
+            if (Restrictions != BuildRestrictions.None)
+            {
+                Restrictions = BuildRestrictions.None;
+                RestrictionsChanged?.Invoke();
+            }
 
             for (var i = Layout.Count - 1; i >= 0; i--)
             {
@@ -92,30 +165,74 @@ namespace BlastLab.Application
             return skipped;
         }
 
-        /// <summary>Starts the launch over from the placed layout. Only in launch mode; returns false otherwise.</summary>
+        /// <summary>
+        /// Dry run of <see cref="ReplaceLayout"/>: how many of the objects it would leave out, without changing
+        /// anything (no events). Lets a caller refuse a layout before the current one is thrown away.
+        /// </summary>
+        public int CountRejected(IEnumerable<PlacedObject> objects)
+        {
+            if (objects == null) throw new ArgumentNullException(nameof(objects));
+            var probe = new SandboxLayout();
+            var rejected = 0;
+            foreach (var placed in objects)
+            {
+                if (placed.InstanceId < 1 || probe.TryGet(placed.InstanceId, out _) ||
+                    rules.CanPlace(probe, placed.ObjectId, placed.Position, placed.Rotation) != PlacementResult.Ok)
+                {
+                    rejected++;
+                    continue;
+                }
+                probe.Add(placed);
+            }
+            return rejected;
+        }
+
+        /// <summary>
+        /// Starts the launch over from the placed layout. Only in launch mode and not under challenge
+        /// <see cref="Restrictions"/> (a challenge attempt is one launch; Retry starts over); returns false otherwise.
+        /// </summary>
         public bool RestartLaunch()
         {
-            if (Mode != SandboxMode.Launch) return false;
+            if (Mode != SandboxMode.Launch || Restrictions.IsActive) return false;
             LaunchRestarted?.Invoke();
             return true;
         }
 
         /// <summary>Checks a placement without changing anything (used for the preview colour).</summary>
         public PlacementResult CanPlace(ObjectId id, GridVector position, GridRotation rotation) =>
-            Mode != SandboxMode.Build ? PlacementResult.EditingLocked : rules.CanPlace(Layout, id, position, rotation);
+            Mode != SandboxMode.Build ? PlacementResult.EditingLocked : CheckPlace(id, position, rotation);
 
         /// <summary>Checks a move without changing anything (used for the preview colour).</summary>
-        public PlacementResult CanMove(int instanceId, GridVector position, GridRotation rotation) =>
-            Mode != SandboxMode.Build ? PlacementResult.EditingLocked : rules.CanMove(Layout, instanceId, position, rotation);
+        public PlacementResult CanMove(int instanceId, GridVector position, GridRotation rotation)
+        {
+            if (Mode != SandboxMode.Build) return PlacementResult.EditingLocked;
+            if (Restrictions.IsLocked(instanceId)) return PlacementResult.ObjectLocked;
+            return rules.CanMove(Layout, instanceId, position, rotation);
+        }
 
         public PlacementResult Place(ObjectId id, GridVector position, GridRotation rotation) =>
             Place(id, position, rotation, out _);
+
+        // Restrictions first (NotAllowed, the challenge charge limit), then the placement rules.
+        private PlacementResult CheckPlace(ObjectId id, GridVector position, GridRotation rotation)
+        {
+            if (Restrictions.IsActive)
+            {
+                if (!Catalog.TryGet(id, out var spec)) return PlacementResult.UnknownObject;
+                if (!Restrictions.Allows(id, spec.Category)) return PlacementResult.NotAllowed;
+                if (spec.Category == ObjectCategory.Charge && CountCharges() >= Restrictions.MaxCharges)
+                    return PlacementResult.TooManyCharges;
+            }
+            return rules.CanPlace(Layout, id, position, rotation);
+        }
 
         private PlacementResult Place(ObjectId id, GridVector position, GridRotation rotation, out PlacedObject placed)
         {
             placed = default;
             if (Mode != SandboxMode.Build) return PlacementResult.EditingLocked;
 
+            var check = CheckPlace(id, position, rotation);
+            if (check != PlacementResult.Ok) return check;
             var result = rules.TryPlace(Layout, id, position, rotation, out placed);
             if (result == PlacementResult.Ok)
             {
@@ -129,6 +246,7 @@ namespace BlastLab.Application
         public PlacementResult Move(int instanceId, GridVector position, GridRotation rotation)
         {
             if (Mode != SandboxMode.Build) return PlacementResult.EditingLocked;
+            if (Restrictions.IsLocked(instanceId)) return PlacementResult.ObjectLocked;
             if (!Layout.TryGet(instanceId, out var before)) return PlacementResult.UnknownInstance;
             if (before.Position == position && before.Rotation == rotation) return PlacementResult.Ok;
 
@@ -152,6 +270,7 @@ namespace BlastLab.Application
         public PlacementResult Delete(int instanceId)
         {
             if (Mode != SandboxMode.Build) return PlacementResult.EditingLocked;
+            if (Restrictions.IsLocked(instanceId)) return PlacementResult.ObjectLocked;
             if (!Layout.Remove(instanceId, out var removed)) return PlacementResult.UnknownInstance;
 
             Record(new EditRecord(EditKind.Remove, removed, default));
@@ -165,13 +284,17 @@ namespace BlastLab.Application
         /// level (up to <see cref="DuplicateSearchRings"/>). The search order is fixed, so the result is
         /// deterministic. One undo step. Limits (object count, charges) are reported as soon as they are hit;
         /// <see cref="PlacementResult.NoFreeSpace"/> when every candidate is taken or outside the build area.
+        /// Under <see cref="Restrictions"/>: a locked source gives <see cref="PlacementResult.ObjectLocked"/>, an item
+        /// that may not be placed gives <see cref="PlacementResult.NotAllowed"/>.
         /// </summary>
         public PlacementResult Duplicate(int instanceId, out int newInstanceId)
         {
             newInstanceId = 0;
             if (Mode != SandboxMode.Build) return PlacementResult.EditingLocked;
+            if (Restrictions.IsLocked(instanceId)) return PlacementResult.ObjectLocked;
             if (!Layout.TryGet(instanceId, out var source)) return PlacementResult.UnknownInstance;
             if (!Catalog.TryGet(source.ObjectId, out var spec)) return PlacementResult.UnknownObject;
+            if (!Restrictions.Allows(source.ObjectId, spec.Category)) return PlacementResult.NotAllowed;
 
             var size = spec.GetFootprint(source.Rotation);
             var p = source.Position;
@@ -210,7 +333,7 @@ namespace BlastLab.Application
         private bool TryDuplicateAt(PlacedObject source, GridVector cell, out PlacementResult result, out int newInstanceId)
         {
             newInstanceId = 0;
-            result = rules.CanPlace(Layout, source.ObjectId, cell, source.Rotation);
+            result = CheckPlace(source.ObjectId, cell, source.Rotation);
             switch (result)
             {
                 case PlacementResult.Ok:
@@ -220,6 +343,7 @@ namespace BlastLab.Application
                 case PlacementResult.TooManyObjects:
                 case PlacementResult.TooManyCharges:
                 case PlacementResult.UnknownObject:
+                case PlacementResult.NotAllowed:
                     return true;
                 default:
                     return false;

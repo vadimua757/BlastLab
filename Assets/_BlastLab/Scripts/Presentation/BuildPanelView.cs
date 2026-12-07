@@ -11,6 +11,8 @@ namespace BlastLab.Presentation
     /// and the trash zone for drag & drop.
     /// Launch mode: Reset (same launch again), Slow (slow motion) and Pause. Always:
     /// the Build/Launch switch and a short hint when an action is refused.
+    /// In a challenge (<see cref="SandboxBuilder.Restrictions"/> active) the catalog shows only the allowed charges,
+    /// Launch needs a placed charge and Reset is hidden (one launch is one attempt).
     /// </summary>
     public sealed class BuildPanelView : MonoBehaviour
     {
@@ -48,8 +50,34 @@ namespace BlastLab.Presentation
 
         public int CatalogButtonCount => catalogButtons.Count;
 
+        /// <summary>Catalog buttons currently shown (in a challenge only the allowed charges).</summary>
+        public int VisibleCatalogButtonCount
+        {
+            get
+            {
+                var count = 0;
+                foreach (var button in catalogButtons)
+                    if (button.gameObject.activeSelf) count++;
+                return count;
+            }
+        }
+
+        /// <summary>True if the catalog button of this item is shown.</summary>
+        public bool IsCatalogItemShown(ObjectId id)
+        {
+            foreach (var button in catalogButtons)
+                if (button.Id == id) return button.gameObject.activeSelf;
+            return false;
+        }
+
         /// <summary>The trash zone for drag and drop, or null when the scene has none.</summary>
         public ITrashZone TrashZone => trashZone != null ? trashZone : null;
+
+        /// <summary>The catalog strip (bottom of the screen); the camera keeps level framing out from under it.</summary>
+        public RectTransform CatalogRect => catalogPanel != null ? (RectTransform)catalogPanel.transform : null;
+
+        /// <summary>The tools column (right of the screen); the camera keeps level framing out from under it.</summary>
+        public RectTransform ToolsRect => undoButton != null ? undoButton.transform.parent as RectTransform : null;
 
         private GameObject HintObject => hintRoot != null ? hintRoot : hintText.gameObject;
 
@@ -79,12 +107,15 @@ namespace BlastLab.Presentation
 
             builder.HistoryChanged += Refresh;
             builder.ModeChanged += OnModeChanged;
+            builder.RestrictionsChanged += ApplyRestrictions;
+            builder.ObjectAdded += OnObjectAdded;
+            builder.ObjectRemoved += OnObjectRemoved;
             placement.SelectionChanged += Refresh;
             placement.ActionFailed += ShowHint;
             time.Changed += Refresh;
 
             HintObject.SetActive(false);
-            Refresh();
+            ApplyRestrictions();
         }
 
         private void OnDestroy()
@@ -92,6 +123,9 @@ namespace BlastLab.Presentation
             if (builder == null) return;
             builder.HistoryChanged -= Refresh;
             builder.ModeChanged -= OnModeChanged;
+            builder.RestrictionsChanged -= ApplyRestrictions;
+            builder.ObjectAdded -= OnObjectAdded;
+            builder.ObjectRemoved -= OnObjectRemoved;
             placement.SelectionChanged -= Refresh;
             placement.ActionFailed -= ShowHint;
             time.Changed -= Refresh;
@@ -128,6 +162,23 @@ namespace BlastLab.Presentation
 
         private void OnModeChanged(SandboxMode mode) => Refresh();
 
+        // Launch availability depends on the placed charges in a challenge.
+        private void OnObjectAdded(PlacedObject placed) => Refresh();
+
+        private void OnObjectRemoved(int instanceId) => Refresh();
+
+        /// <summary>Shows only the catalog items the current rules allow and drops a chosen item that is no longer allowed.</summary>
+        private void ApplyRestrictions()
+        {
+            foreach (var button in catalogButtons)
+            {
+                var allowed = builder.IsAllowed(button.Id);
+                if (button.gameObject.activeSelf != allowed) button.gameObject.SetActive(allowed);
+            }
+            if (placement.ActiveItem.HasValue && !builder.IsAllowed(placement.ActiveItem.Value)) placement.SelectItem(null);
+            Refresh();
+        }
+
         private void Refresh()
         {
             var building = builder.Mode == SandboxMode.Build;
@@ -137,6 +188,7 @@ namespace BlastLab.Presentation
             rotateButton.interactable = building && (placement.ActiveItem.HasValue || placement.SelectedInstance != 0);
             deleteButton.interactable = building && placement.SelectedInstance != 0;
             if (duplicateButton != null) duplicateButton.interactable = building && placement.SelectedInstance != 0;
+            modeButton.interactable = !building || builder.CanLaunch;
             modeLabel.text = building ? "Launch" : "Build";
 
             // Each mode shows only its own tools.
@@ -145,7 +197,7 @@ namespace BlastLab.Presentation
             rotateButton.gameObject.SetActive(building);
             deleteButton.gameObject.SetActive(building);
             if (duplicateButton != null) duplicateButton.gameObject.SetActive(building);
-            resetButton.gameObject.SetActive(!building);
+            resetButton.gameObject.SetActive(!building && !builder.Restrictions.IsActive);
             slowButton.gameObject.SetActive(!building);
             pauseButton.gameObject.SetActive(!building);
             slowLabel.text = time.IsSlow ? "Normal" : "Slow";
@@ -165,10 +217,13 @@ namespace BlastLab.Presentation
             hintHideTime = Time.unscaledTime + hintSeconds;
         }
 
-        private static string HintFor(PlacementResult result)
+        private string HintFor(PlacementResult result)
         {
             switch (result)
             {
+                case PlacementResult.ObjectLocked: return "This block is part of the level";
+                case PlacementResult.NotAllowed: return "Not allowed in this level";
+                case PlacementResult.TooManyCharges when builder.Restrictions.IsActive: return "No charges left";
                 case PlacementResult.Overlaps: return "That spot is taken";
                 case PlacementResult.OutOfBounds: return "Outside the build area";
                 case PlacementResult.TooManyObjects: return "Object limit reached";
