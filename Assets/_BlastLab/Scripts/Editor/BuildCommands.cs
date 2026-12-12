@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -49,6 +50,7 @@ namespace BlastLab.Editor
 
                 EditorUserBuildSettings.buildAppBundle = appBundle;
                 Directory.CreateDirectory(Path.GetDirectoryName(output));
+                if (!appBundle) DeleteStaleGradleApks();
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     scenes = Scenes,
@@ -72,6 +74,43 @@ namespace BlastLab.Editor
                 AssetDatabase.SaveAssets();
                 if (UnityEngine.Application.isBatchMode) EditorApplication.Exit(success ? 0 : 1);
             }
+        }
+
+        /// <summary>
+        /// Gradle repackages the previous APK in place: replaced entries leave dead bytes behind (a 12.9 MB hole after
+        /// the TASK 013 asset changes), so the APK grows from build to build. Deleting the old output makes Gradle
+        /// package it from scratch; the rest of the Gradle/IL2CPP cache is kept, so the build stays incremental.
+        /// </summary>
+        private static void DeleteStaleGradleApks()
+        {
+            var projectRoot = Directory.GetParent(UnityEngine.Application.dataPath).FullName;
+            foreach (var apks in StaleGradleApkDirectories(projectRoot))
+            {
+                if (!Directory.Exists(apks)) continue;
+                try
+                {
+                    Directory.Delete(apks, true);
+                }
+                catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    // A locked file only costs APK size, never the build.
+                    Debug.LogWarning($"BlastLab: could not delete the previous Gradle APK ({apks}): {exception.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gradle APK output folders (one per scripting backend) under &lt;project&gt;/Library/Bee/Android/Prj;
+        /// empty when nothing was built yet. Pure apart from listing that folder.
+        /// </summary>
+        public static List<string> StaleGradleApkDirectories(string projectRoot)
+        {
+            var result = new List<string>();
+            var projects = Path.Combine(projectRoot, "Library", "Bee", "Android", "Prj");
+            if (!Directory.Exists(projects)) return result;
+            foreach (var backend in Directory.GetDirectories(projects))
+                result.Add(Path.Combine(backend, "Gradle", "launcher", "build", "outputs", "apk"));
+            return result;
         }
 
         private static bool ApplySigning(out string problem)

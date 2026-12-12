@@ -214,6 +214,33 @@ namespace BlastLab.Tests
         }
 
         [Test]
+        public void MainMenu_HasAVersionCaptionInTheBottomRightOfItsSafeArea()
+        {
+            var label = Single<VersionLabelView>();
+            Assert.AreEqual(UiKitSceneStyler.VersionLabelName, label.name);
+            var menu = new SerializedObject(Single<ShellView>()).FindProperty("menuScreen").objectReferenceValue as GameObject;
+            Assert.IsNotNull(menu);
+            var safeArea = label.transform.parent;
+            Assert.IsNotNull(safeArea.GetComponent<SafeAreaFitter>(), "inside the safe area (notches, rounded corners)");
+            Assert.AreEqual(menu.transform, safeArea.parent, "part of the menu screen");
+
+            var rect = (RectTransform)label.transform;
+            Assert.AreEqual(new Vector2(1f, 0f), rect.anchorMin, "bottom-right corner");
+            Assert.AreEqual(new Vector2(1f, 0f), rect.anchorMax);
+            var themed = label.GetComponent<ThemedText>();
+            Assert.IsNotNull(themed);
+            Assert.AreEqual(UiTextStyle.Caption, themed.Style);
+            Assert.AreEqual(UiColorRole.TextSecondary, themed.Role);
+            Assert.IsFalse(themed.Text.raycastTarget, "does not catch taps");
+        }
+
+        [Test]
+        public void VersionLabel_FormatsTheVersionWithAV()
+        {
+            Assert.AreEqual("v0.13.0", VersionLabelView.Format("0.13.0"));
+        }
+
+        [Test]
         public void ModalWindows_SortAboveEveryOtherCanvas()
         {
             var windows = Windows();

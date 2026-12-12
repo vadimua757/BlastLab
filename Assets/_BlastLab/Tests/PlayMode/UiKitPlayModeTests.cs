@@ -50,6 +50,18 @@ namespace BlastLab.Tests.PlayMode
             }
         }
 
+        // ---- Version label ----
+
+        [UnityTest, Timeout(30000)]
+        public IEnumerator MainMenu_ShowsTheAppVersion()
+        {
+            yield return LoadMenu();
+            var label = UnityEngine.Object.FindAnyObjectByType<VersionLabelView>();
+            Assert.IsNotNull(label, "version caption in the main menu");
+            Assert.IsTrue(label.gameObject.activeInHierarchy);
+            Assert.AreEqual("v" + UnityEngine.Application.version, label.GetComponent<Text>().text);
+        }
+
         // ---- Settings window ----
 
         [UnityTest, Timeout(30000)]

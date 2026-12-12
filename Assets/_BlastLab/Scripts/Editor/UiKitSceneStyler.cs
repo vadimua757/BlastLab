@@ -29,6 +29,8 @@ namespace BlastLab.Editor
         public const float OverlayInset = 20f;
         /// <summary>Stats text width kept while the numbers change, so the overlay does not jitter.</summary>
         public const float OverlayStatsMinWidth = 340f;
+        /// <summary>The app version caption in the main menu safe area.</summary>
+        public const string VersionLabelName = "VersionLabel";
 
         private const float ToolsWidth = 240f;
         private const float ToolsMargin = 20f;
@@ -41,6 +43,9 @@ namespace BlastLab.Editor
         private const float TrashZoneAnchorY = 0.6f;
         private const float TrashZoneSizeInButtons = 2f;
         private const float TrashIconSize = 96f;
+        private const float VersionLabelInset = 16f;
+        private const float VersionLabelWidth = 400f;
+        private const float VersionLabelHeight = 40f;
 
         private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
         private static readonly Vector2 TopRight = new Vector2(1f, 1f);
@@ -115,9 +120,9 @@ namespace BlastLab.Editor
 
             var background = Child(menu, "Background");
             Place(background, 0);
-            Stretch(background);
-            // Slot for the pre-rendered quarry frame: shows its own sprite untinted, the background colour until then.
-            Decor(background.gameObject, theme, UiColorRole.Background, tintOwnSprite: false);
+            // The pre-rendered quarry frame (BlastLab ▸ Capture Menu Background), untinted and covering the screen;
+            // the background colour until it is captured.
+            MenuBackgroundCapture.ApplyTo(background, theme);
 
             var scrim = Child(menu, "Scrim");
             Place(scrim, 1);
@@ -148,6 +153,7 @@ namespace BlastLab.Editor
             Button(playButton, theme, UiButtonStyle.Primary, UiIcon.Play);
             Button(settingsButton, theme, UiButtonStyle.Secondary, UiIcon.Settings);
             UiKitChallengeStyling.StyleChallengesButton(shell, safeArea, playButton, settingsButton, theme);
+            StyleVersionLabel(safeArea, theme);
 
             var menuTransition = Transition(menu.gameObject, theme, null, startHidden: false);
             SetRef(shell, "menuTransition", menuTransition);
@@ -158,6 +164,32 @@ namespace BlastLab.Editor
 
             UiKitChallengeStyling.StyleChallengeSelect(shell, theme);
             UiKitChallengeStyling.WireMainMenu(scene, shell);
+        }
+
+        /// <summary>
+        /// Small "v1.2.3" caption in the bottom-right corner of the menu safe area; <see cref="VersionLabelView"/>
+        /// writes the real version at startup (the scene keeps only a placeholder).
+        /// </summary>
+        private static void StyleVersionLabel(RectTransform safeArea, UiTheme theme)
+        {
+            var rect = Child(safeArea, VersionLabelName);
+            Place(rect, safeArea.childCount - 1);
+            Rect(rect, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-VersionLabelInset, VersionLabelInset), new Vector2(VersionLabelWidth, VersionLabelHeight));
+
+            var text = rect.GetComponent<Text>();
+            if (text == null)
+            {
+                text = rect.gameObject.AddComponent<Text>();
+                text.text = VersionLabelView.Format("?"); // placeholder; differs from any real version
+            }
+            text.alignment = TextAnchor.LowerRight;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            Text(text, theme, UiTextStyle.Caption, UiColorRole.TextSecondary);
+            // Unity raises the unused best-fit maximum to the font size when it loads a scene; match it so a rerun changes nothing.
+            if (text.resizeTextMaxSize < text.fontSize) text.resizeTextMaxSize = text.fontSize;
+            Ensure<VersionLabelView>(rect.gameObject);
         }
 
         private static void StyleSettings(SettingsPanelView settings, UiTheme theme)
