@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c13f9eab5206b694b8d6261c777627eb, type: 3}
+  m_Name: block_shed_wood
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SandboxObjectConfig
+  id: block_shed_wood
+  displayName: Wooden Shed
+  category: 0
+  durability: 2
+  sizeInCells: {x: 8, y: 6, z: 8}
+  prefab: {fileID: 2532681970335126761, guid: 0795cffdc5c90fb408e134b4706a1a59, type: 3}
+  icon: {fileID: 21300000, guid: 56892b86b17d2454bbdeab73195fb8b0, type: 3}
+  chargePowerLevel: 3
+  group: 2
+  materialKind: 0
+  fractureStyle: 5
+  fracture: {fileID: 11400000, guid: 48344a98c4cc71540a5c873047a4ae9e, type: 2}

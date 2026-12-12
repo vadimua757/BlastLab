@@ -1,5 +1,6 @@
 using BlastLab.Simulation;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace BlastLab.Presentation
 {
@@ -7,7 +8,8 @@ namespace BlastLab.Presentation
     /// Fixed set of debris pieces with physics, created once at scene start. A piece is either a pre-made fracture
     /// fragment (mesh, materials, collider and mass taken from a <see cref="FractureSet"/>) or a simple chunk.
     /// Pieces are handed out in a ring: when all are busy the oldest is reused, so breaking never creates objects or
-    /// garbage. A piece lies where it fell for its lifetime, then shrinks away.
+    /// garbage. A piece lies where it fell for its lifetime (per piece: a material such as glass may vanish sooner than
+    /// the default), then shrinks away.
     /// </summary>
     public sealed class DebrisPool : MonoBehaviour
     {
@@ -23,6 +25,8 @@ namespace BlastLab.Presentation
         private MeshRenderer[] renderers;
         private MeshFilter[] filters;
         private float[] spawnTimes;
+        private float[] lifetimes;
+        private bool[] shadowsOff;
         private Vector3[] scales;
         private int next;
 
@@ -44,6 +48,8 @@ namespace BlastLab.Presentation
             renderers = new MeshRenderer[capacity];
             filters = new MeshFilter[capacity];
             spawnTimes = new float[capacity];
+            lifetimes = new float[capacity];
+            shadowsOff = new bool[capacity];
             scales = new Vector3[capacity];
 
             for (var i = 0; i < capacity; i++)
@@ -79,15 +85,24 @@ namespace BlastLab.Presentation
             colliders[i].size = Vector3.one;
             colliders[i].sharedMaterial = null;
             bodies[i].mass = 0.3f;
-            Show(i, position, rotation, Vector3.one * size, velocity, Random.insideUnitSphere * 4f);
+            Show(i, position, rotation, Vector3.one * size, velocity, Random.insideUnitSphere * 4f, 0f, true);
         }
 
         /// <summary>
         /// Shows one pre-made fragment placed relative to <paramref name="origin"/> (the broken object's pivot).
-        /// <paramref name="density"/> turns the fragment's volume into mass.
+        /// <paramref name="density"/> turns the fragment's volume into mass. Lies for the default debris lifetime.
         /// </summary>
         public void SpawnFragment(in FractureSet.Fragment fragment, Transform origin, Vector3 velocity, Vector3 angularVelocity,
-            PhysicsMaterial physics, float density)
+            PhysicsMaterial physics, float density) =>
+            SpawnFragment(fragment, origin, velocity, angularVelocity, physics, density, 0f, true);
+
+        /// <summary>
+        /// Same as the other overload, with this piece's own <paramref name="lifetime"/> in seconds (0 or less = the default
+        /// debris lifetime, see <see cref="MaterialKindSettings.Kind.LifetimeOr"/>). <paramref name="castShadows"/> false
+        /// turns the piece's shadow off while it is shown (small see-through glass shards); a reused slot gets it back.
+        /// </summary>
+        public void SpawnFragment(in FractureSet.Fragment fragment, Transform origin, Vector3 velocity, Vector3 angularVelocity,
+            PhysicsMaterial physics, float density, float lifetime, bool castShadows = true)
         {
             var i = Take();
             if (i < 0) return;
@@ -99,7 +114,7 @@ namespace BlastLab.Presentation
             colliders[i].sharedMaterial = physics;
             bodies[i].mass = Mathf.Max(0.05f, fragment.volume * density);
             Show(i, origin.TransformPoint(fragment.localPosition), origin.rotation * fragment.localRotation,
-                fragment.localScale, velocity, angularVelocity);
+                fragment.localScale, velocity, angularVelocity, lifetime, castShadows);
         }
 
         /// <summary>Squared speed of the fastest visible piece (0 if none). Does not allocate.</summary>
@@ -134,29 +149,47 @@ namespace BlastLab.Presentation
             return i;
         }
 
-        private void Show(int i, Vector3 position, Quaternion rotation, Vector3 scale, Vector3 velocity, Vector3 angularVelocity)
+        private void Show(int i, Vector3 position, Quaternion rotation, Vector3 scale, Vector3 velocity, Vector3 angularVelocity,
+            float lifetime, bool castShadows)
         {
             transforms[i].SetPositionAndRotation(position, rotation);
             transforms[i].localScale = scale;
             scales[i] = scale;
             spawnTimes[i] = Time.time;
+            lifetimes[i] = lifetime > 0f ? lifetime : settings.DebrisLifetime;
+            if (shadowsOff[i] == castShadows)
+            {
+                shadowsOff[i] = !castShadows;
+                renderers[i].shadowCastingMode = castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            }
             objects[i].SetActive(true);
             bodies[i].linearVelocity = velocity;
             bodies[i].angularVelocity = angularVelocity;
         }
 
-        private void Update()
+        /// <summary>Lifetime in seconds of the piece in <paramref name="slot"/> (as resolved when it was shown).</summary>
+        public float LifetimeOf(int slot) => lifetimes[slot];
+
+        /// <summary>True if the piece in <paramref name="slot"/> casts a shadow.</summary>
+        public bool CastsShadow(int slot) => !shadowsOff[slot];
+
+        private void Update() => Tick(Time.time);
+
+        /// <summary>
+        /// Ages the visible pieces to the time <paramref name="now"/> (Time.time): shrinks and hides the ones past their
+        /// lifetime. Called every frame; public so tests can step time. Does not allocate.
+        /// </summary>
+        public void Tick(float now)
         {
             if (objects == null || ActiveCount == 0) return;
 
-            var now = Time.time;
-            var lifetime = settings.DebrisLifetime;
             var fade = settings.DebrisFadeTime;
 
             for (var i = 0; i < objects.Length; i++)
             {
                 if (!objects[i].activeSelf) continue;
 
+                var lifetime = lifetimes[i];
                 var age = now - spawnTimes[i];
                 if (age < lifetime) continue;
 

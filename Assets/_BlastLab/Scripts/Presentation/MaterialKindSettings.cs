@@ -25,6 +25,11 @@ namespace BlastLab.Presentation
             [Range(0f, 1f)] public float dust;
             public AudioClip[] breakClips;
             [Range(0f, 1f)] public float volume;
+            [Tooltip("Seconds a piece of this material lies before it shrinks away. 0 = DestructionSettings debris lifetime.")]
+            [Min(0f)] public float debrisLifetime;
+
+            /// <summary>This material's debris lifetime, or <paramref name="defaultLifetime"/> when it has none (0).</summary>
+            public float LifetimeOr(float defaultLifetime) => debrisLifetime > 0f ? debrisLifetime : defaultLifetime;
         }
 
         [SerializeField] private Kind[] kinds = Array.Empty<Kind>();

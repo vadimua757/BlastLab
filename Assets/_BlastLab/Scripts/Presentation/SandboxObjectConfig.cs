@@ -23,6 +23,8 @@ namespace BlastLab.Presentation
         [SerializeField] private Sprite icon;
         [Tooltip("Charges only: abstract power level 1–5, see BlastSettings.")]
         [SerializeField, Range(1, 5)] private int chargePowerLevel = 3;
+        [Tooltip("Catalog tab of this object. Auto = by category (Block: Blocks, Prop: Yard, Charge: Charges).")]
+        [SerializeField] private CatalogGroup group = CatalogGroup.Auto;
 
         [Header("Breaking")]
         [Tooltip("Physics, dust and sound of the pieces (MaterialKindSettings).")]
@@ -40,6 +42,7 @@ namespace BlastLab.Presentation
         public GameObject Prefab => prefab;
         public Sprite Icon => icon;
         public int ChargePowerLevel => chargePowerLevel;
+        public CatalogGroup Group => group;
         public MaterialKind MaterialKind => materialKind;
         public FractureStyle FractureStyle => fractureStyle;
         public FractureSet Fracture => fracture;

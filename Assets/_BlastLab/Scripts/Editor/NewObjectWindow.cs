@@ -38,6 +38,7 @@ namespace BlastLab.Editor
             request.Id = EditorGUILayout.TextField(new GUIContent("Id", "Stable id saved in layouts; lowercase, digits, '_'."), request.Id);
             request.DisplayName = EditorGUILayout.TextField("Display name", request.DisplayName);
             request.Category = (ObjectCategory)EditorGUILayout.EnumPopup("Category", request.Category);
+            request.Group = (CatalogGroup)EditorGUILayout.EnumPopup(new GUIContent("Catalog tab", "Auto = by category (Prop: Yard)."), request.Group);
 
             if (request.Category == ObjectCategory.Charge)
             {
@@ -114,6 +115,7 @@ namespace BlastLab.Editor
                 case FractureStyle.Planks: return "A plank box coming apart into boards.";
                 case FractureStyle.Staves: return "A wooden barrel: staves, hoops, lids.";
                 case FractureStyle.Panels: return "A thin box: six panels (cardboard).";
+                case FractureStyle.Prebuilt: return "Pieces made by BlastLab ▸ Build Yard Props (not generated here).";
                 default: return string.Empty;
             }
         }

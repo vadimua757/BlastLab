@@ -352,5 +352,24 @@ namespace BlastLab.Tests
             Assert.IsNull(changed.DetectedQuality);
             Assert.AreEqual(1f, changed.CameraSensitivity, 1e-5f);
         }
+
+        // TASK 014: damage of multi-part objects lives only in Launch mode; the layout file format must not change.
+        [Test]
+        public void LayoutFile_Fields_AreUnchanged()
+        {
+            CollectionAssert.AreEquivalent(new[] { "formatVersion", "savedAtUtc", "objects" }, SerializedFields(typeof(LayoutFileDto)));
+            CollectionAssert.AreEquivalent(new[] { "instanceId", "objectId", "x", "y", "z", "rotation", "isTarget" },
+                SerializedFields(typeof(PlacedObjectDto)));
+            Assert.AreEqual(1, JsonLayoutRepository.CurrentFormatVersion);
+        }
+
+        private static List<string> SerializedFields(Type type)
+        {
+            var names = new List<string>();
+            foreach (var field in type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                                                 System.Reflection.BindingFlags.NonPublic))
+                if (!field.IsNotSerialized) names.Add(field.Name);
+            return names;
+        }
     }
 }

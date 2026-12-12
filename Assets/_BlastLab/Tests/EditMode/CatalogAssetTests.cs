@@ -1,6 +1,8 @@
 using System.Linq;
 using BlastLab.Domain;
+using BlastLab.Editor;
 using BlastLab.Presentation;
+using BlastLab.Simulation;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -92,6 +94,59 @@ namespace BlastLab.Tests
                 Assert.AreEqual(expected.y, size.y, 0.01f, $"{config.Id}: height does not match SizeInCells.");
                 Assert.AreEqual(expected.z, size.z, 0.01f, $"{config.Id}: depth does not match SizeInCells.");
             }
+        }
+
+        [TestCase("block_shed_wood", ObjectCategory.Block, CatalogGroup.Yard)]
+        [TestCase("prop_fence_wood", ObjectCategory.Prop, CatalogGroup.Auto)]
+        [TestCase("prop_mailbox", ObjectCategory.Prop, CatalogGroup.Auto)]
+        public void YardProp_IsPrebuilt_WithOneRootCollider_AndWithinBudgets(string id, ObjectCategory category, CatalogGroup group)
+        {
+            var config = LoadCatalog().Objects.FirstOrDefault(c => c != null && c.Id == id);
+            Assert.IsNotNull(config, $"{id} is not in the catalog (BlastLab ▸ Build Yard Props).");
+            Assert.AreEqual(category, config.Category);
+            Assert.AreEqual(group, config.Group);
+            Assert.AreEqual(FractureStyle.Prebuilt, config.FractureStyle);
+
+            var colliders = config.Prefab.GetComponentsInChildren<Collider>(true);
+            Assert.AreEqual(1, colliders.Length, $"{id}: only the root footprint collider is allowed.");
+            Assert.AreSame(config.Prefab, colliders[0].gameObject, $"{id}: the collider must be on the root.");
+            Assert.IsInstanceOf<BoxCollider>(colliders[0]);
+
+            Assert.IsNotNull(config.Fracture, $"{id}: no Prebuilt fracture set.");
+            Assert.Greater(config.Fracture.Fragments.Count, 1, $"{id}: should break into its parts.");
+            Assert.LessOrEqual(config.Fracture.Fragments.Count, YardBudgets.PieceLimit(id));
+            Assert.IsTrue(YardBudgets.TryGetTriangleBudget(id, out var budget), $"{id}: no triangle budget.");
+            Assert.LessOrEqual(CatalogValidator.CountTriangles(config.Prefab), budget);
+        }
+
+        [Test]
+        public void YardProps_SitBeforeTheCharges_AndKeepTheOlderOrder()
+        {
+            var ids = LoadCatalog().Objects.Select(c => c.Id).ToList();
+            var firstCharge = LoadCatalog().Objects.ToList().FindIndex(c => c.Category == ObjectCategory.Charge);
+            foreach (var id in new[] { "block_shed_wood", "prop_fence_wood", "prop_mailbox" })
+                Assert.Less(ids.IndexOf(id), firstCharge, $"{id} should be listed before the charges.");
+            CollectionAssert.AreEqual(
+                new[] { "block_cube", "block_brick", "block_beam", "block_plank", "block_pillar", "block_slab", "block_heavy", "prop_barrel", "prop_cardboard_box" },
+                ids.Take(9), "Existing entries keep their order.");
+        }
+
+        [Test]
+        public void GlassKind_HasItsOwnPhysics_BreakSounds_AndShardMaterial()
+        {
+            var kinds = AssetDatabase.LoadAssetAtPath<MaterialKindSettings>("Assets/_BlastLab/ScriptableObjects/MaterialKindSettings.asset");
+            var glass = kinds.Get(MaterialKind.Glass);
+            Assert.AreEqual(MaterialKind.Glass, glass.kind);
+            Assert.IsNotNull(glass.physics);
+            Assert.AreEqual("Glass", glass.physics.name);
+            Assert.GreaterOrEqual(glass.breakClips.Length, 2, "Glass needs its own break sounds.");
+            Assert.IsTrue(glass.breakClips.All(c => c != null && c.name.StartsWith("Break_Glass_")));
+
+            var shard = AssetDatabase.LoadAssetAtPath<Material>("Assets/_BlastLab/Art/Materials/Items/Glass_Shard.mat");
+            Assert.IsNotNull(shard, "Glass_Shard.mat is missing.");
+            Assert.AreEqual("Universal Render Pipeline/Lit", shard.shader.name);
+            Assert.AreEqual(1f, shard.GetFloat("_Surface"), "Shards are Transparent.");
+            Assert.IsFalse(shard.GetShaderPassEnabled("ShadowCaster"), "Shards cast no shadows.");
         }
 
         private static Vector3 ColliderSize(Collider collider)

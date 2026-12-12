@@ -331,5 +331,98 @@ namespace BlastLab.Tests
             }
             Assert.AreEqual(eventsBefore, events.Count);
         }
+
+        // ------------------------------------------------------------ Large footprint (car 9×3×4, TASK 014)
+
+        private static readonly ObjectId Car = new ObjectId("prop_car_sedan");
+
+        private static SandboxBuilder CreateCarBuilder(GridBounds bounds)
+        {
+            var catalog = new ObjectCatalog(new[]
+            {
+                new ObjectSpec(Car, ObjectCategory.Prop, DurabilityTier.Medium, new GridVector(9, 3, 4)),
+                new ObjectSpec(Cube, ObjectCategory.Block, DurabilityTier.Light, new GridVector(2, 2, 2)),
+            });
+            return new SandboxBuilder(new PlacementRules(catalog, bounds, new PlacementLimits(50, 5)), new SandboxLayout());
+        }
+
+        private static int PlaceCar(SandboxBuilder target, int x, int z, GridRotation rotation = GridRotation.Deg0)
+        {
+            Assert.AreEqual(PlacementResult.Ok, target.Place(Car, new GridVector(x, 0, z), rotation));
+            return target.Layout.Objects[target.Layout.Count - 1].InstanceId;
+        }
+
+        [Test]
+        public void LargeFootprint_PlaceMoveRotate_RespectTheEdgeAndNeighbours()
+        {
+            var cars = CreateCarBuilder(new GridBounds(-10, 10, -10, 10, 10));
+            Assert.AreEqual(PlacementResult.OutOfBounds, cars.Place(Car, new GridVector(2, 0, 0), GridRotation.Deg0));
+            var car = PlaceCar(cars, 0, 5);                                   // x 0..8, z 5..8
+            Assert.AreEqual(PlacementResult.Ok, cars.Place(Cube, new GridVector(-2, 0, 5), GridRotation.Deg0));
+            var cube = cars.Layout.Objects[1].InstanceId;
+
+            Assert.AreEqual(PlacementResult.OutOfBounds, cars.Rotate(car), "rotated it would be z 5..13");
+            Assert.AreEqual(PlacementResult.Overlaps, cars.Move(car, new GridVector(-1, 0, 5), GridRotation.Deg0));
+            Assert.AreEqual(PlacementResult.Ok, cars.Move(car, new GridVector(0, 0, -10), GridRotation.Deg0));
+            Assert.AreEqual(PlacementResult.Ok, cars.Rotate(car));             // x 0..3, z -10..-2
+            Assert.IsTrue(cars.Layout.TryGet(car, out var turned));
+            Assert.AreEqual(GridRotation.Deg90, turned.Rotation);
+            Assert.AreEqual(PlacementResult.Ok, cars.Move(cube, new GridVector(4, 0, -4), GridRotation.Deg0), "touching the rotated car");
+            Assert.AreEqual(PlacementResult.Overlaps, cars.Move(cube, new GridVector(3, 0, -4), GridRotation.Deg0));
+        }
+
+        [Test]
+        public void LargeFootprint_Duplicate_PlacesCopyByItsFootprint()
+        {
+            var cars = CreateCarBuilder(new GridBounds(-20, 20, -20, 20, 10));
+            var straight = PlaceCar(cars, 0, 0);
+            Assert.AreEqual(PlacementResult.Ok, cars.Duplicate(straight, out var copy));
+            Assert.IsTrue(cars.Layout.TryGet(copy, out var placed));
+            Assert.AreEqual(new GridVector(9, 0, 0), placed.Position, "one car length to the right");
+
+            var rotated = PlaceCar(cars, -20, -20, GridRotation.Deg90);
+            Assert.AreEqual(PlacementResult.Ok, cars.Duplicate(rotated, out var rotatedCopy));
+            Assert.IsTrue(cars.Layout.TryGet(rotatedCopy, out var placedRotated));
+            Assert.AreEqual(new GridVector(-16, 0, -20), placedRotated.Position, "rotated: 4 cells wide along X");
+            Assert.AreEqual(GridRotation.Deg90, placedRotated.Rotation);
+        }
+
+        [Test]
+        public void LargeFootprint_Duplicate_WhenSurrounded_IsNoFreeSpace_WithoutChanges(
+            [Values(GridRotation.Deg0, GridRotation.Deg90)] GridRotation rotation)
+        {
+            // Room for exactly three cars in a row, one car deep and high: neighbours on both sides, the edge elsewhere.
+            var turned = rotation == GridRotation.Deg90;
+            var bounds = turned ? new GridBounds(0, 4, -9, 18, 3) : new GridBounds(-9, 18, 0, 4, 3);
+            var cars = CreateCarBuilder(bounds);
+            var middle = PlaceCar(cars, 0, 0, rotation);
+            if (turned)
+            {
+                PlaceCar(cars, 0, -9, rotation);
+                PlaceCar(cars, 0, 9, rotation);
+            }
+            else
+            {
+                PlaceCar(cars, -9, 0, rotation);
+                PlaceCar(cars, 9, 0, rotation);
+            }
+
+            var result = PlacementResult.Ok;
+            var copy = -1;
+            Assert.DoesNotThrow(() => result = cars.Duplicate(middle, out copy));
+            Assert.AreEqual(PlacementResult.NoFreeSpace, result);
+            Assert.AreEqual(0, copy);
+            Assert.AreEqual(3, cars.Layout.Count);
+        }
+
+        [Test]
+        public void LargeFootprint_Duplicate_InAnAreaOfExactlyItsSize_IsNoFreeSpace()
+        {
+            var cars = CreateCarBuilder(new GridBounds(0, 9, 0, 4, 3));
+            var car = PlaceCar(cars, 0, 0);
+            Assert.AreEqual(PlacementResult.NoFreeSpace, cars.Duplicate(car, out var copy));
+            Assert.AreEqual(0, copy);
+            Assert.AreEqual(1, cars.Layout.Count);
+        }
     }
 }

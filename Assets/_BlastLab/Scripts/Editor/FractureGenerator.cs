@@ -13,7 +13,8 @@ namespace BlastLab.Editor
     /// Run it again after changing an object's prefab. The style comes from each SandboxObjectConfig:
     /// Voronoi (box parts named "Box_*" split into chunks; wood along the grain), Parts (the prefab's own parts,
     /// grouped by name: Stringer, Deck/Bottom per Pallet, Bag, Door group, Body group, Visual = imported model),
-    /// Planks (board box), Staves (wooden barrel), Panels (cardboard).
+    /// Planks (board box), Staves (wooden barrel), Panels (cardboard). Prebuilt objects are skipped: their pieces are
+    /// made together with the model by BlastLab ▸ Build Yard Props.
     /// </summary>
     public static class FractureGenerator
     {
@@ -31,14 +32,17 @@ namespace BlastLab.Editor
             foreach (var config in catalog.Objects)
             {
                 if (config == null || config.Category == ObjectCategory.Charge) continue;
+                if (config.FractureStyle == FractureStyle.Prebuilt) continue;
                 Generate(config);
             }
             AssetDatabase.SaveAssets();
             Debug.Log("BlastLab: fracture sets generated.");
         }
 
+        /// <summary>Builds the pieces of one object. A Prebuilt object keeps its own set (returned unchanged, may be null).</summary>
         public static FractureSet Generate(SandboxObjectConfig config)
         {
+            if (config.FractureStyle == FractureStyle.Prebuilt) return config.Fracture;
             if (!AssetDatabase.IsValidFolder(OutputDir)) AssetDatabase.CreateFolder("Assets/_BlastLab/ScriptableObjects", "Fracture");
             var path = $"{OutputDir}/{config.Id}_Fracture.asset";
             var set = AssetDatabase.LoadAssetAtPath<FractureSet>(path);

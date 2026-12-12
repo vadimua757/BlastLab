@@ -13,5 +13,8 @@ namespace BlastLab.Simulation
 
         /// <summary>Sacks of powder (cement bags): burst into a cloud.</summary>
         Powder = 4,
+
+        /// <summary>Glass panes: small, light shards that disappear sooner than other debris.</summary>
+        Glass = 5,
     }
 }

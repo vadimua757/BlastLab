@@ -28,12 +28,19 @@ namespace BlastLab.Presentation
 
         public ObjectId Id { get; private set; }
 
+        /// <summary>Catalog group and category of the item (which tabs list it, see <see cref="CatalogFilter"/>).</summary>
+        public CatalogGroup Group { get; private set; }
+
+        public ObjectCategory Category { get; private set; }
+
         public void Bind(SandboxObjectConfig config, Action<ObjectId> onClick) => Bind(config, onClick, null);
 
         /// <param name="dragTarget">Controller that takes drags out of the catalog; null disables drag & drop.</param>
         public void Bind(SandboxObjectConfig config, Action<ObjectId> onClick, PlacementController dragTarget)
         {
             Id = new ObjectId(config.Id);
+            Group = config.Group;
+            Category = config.Category;
             placement = dragTarget;
             scroll = GetComponentInParent<ScrollRect>(true);
 

@@ -17,5 +17,11 @@ namespace BlastLab.Presentation
 
         /// <summary>A thin-walled box: six panels (cardboard).</summary>
         Panels = 4,
+
+        /// <summary>
+        /// Pieces are built together with the model by a dedicated Editor tool (BlastLab ▸ Build Yard Props);
+        /// Generate Fracture Sets leaves such objects alone.
+        /// </summary>
+        Prebuilt = 5,
     }
 }

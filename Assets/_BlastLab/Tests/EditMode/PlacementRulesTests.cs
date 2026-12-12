@@ -9,6 +9,7 @@ namespace BlastLab.Tests
         private static readonly ObjectId Cube = new ObjectId("block_cube");
         private static readonly ObjectId Beam = new ObjectId("block_beam");
         private static readonly ObjectId Orb = new ObjectId("charge_orb");
+        private static readonly ObjectId Car = new ObjectId("prop_car_sedan"); // large footprint 9×3×4 (TASK 014)
 
         private SandboxLayout layout;
         private PlacementRules rules;
@@ -21,6 +22,7 @@ namespace BlastLab.Tests
                 new ObjectSpec(Cube, ObjectCategory.Block, DurabilityTier.Light, new GridVector(2, 2, 2)),
                 new ObjectSpec(Beam, ObjectCategory.Block, DurabilityTier.Medium, new GridVector(6, 1, 1)),
                 new ObjectSpec(Orb, ObjectCategory.Charge, DurabilityTier.Fragile, new GridVector(1, 1, 1)),
+                new ObjectSpec(Car, ObjectCategory.Prop, DurabilityTier.Medium, new GridVector(9, 3, 4)),
             });
             layout = new SandboxLayout();
             rules = new PlacementRules(catalog, new GridBounds(-10, 10, -10, 10, 10), new PlacementLimits(maxObjects: 5, maxCharges: 1));
@@ -117,6 +119,68 @@ namespace BlastLab.Tests
 
             rules.TryPlace(layout, Cube, new GridVector(4, 0, 0), GridRotation.Deg0, out var next);
             Assert.AreNotEqual(placed.InstanceId, next.InstanceId);
+        }
+
+        // ------------------------------------------------------------ Large footprint (car 9×3×4, rotated 4×3×9)
+
+        [Test]
+        public void LargeFootprint_FitsUpToTheGridEdge_AndNoFurther()
+        {
+            Assert.AreEqual(PlacementResult.OutOfBounds, Place(Car, 2, 0, 0));  // x 2..11 > 10
+            Assert.AreEqual(PlacementResult.OutOfBounds, Place(Car, 0, 0, 7));  // z 7..11 > 10
+            Assert.AreEqual(PlacementResult.OutOfBounds, Place(Car, -11, 0, 0)); // left of the area
+            Assert.AreEqual(PlacementResult.OutOfBounds, Place(Car, 0, 8, 0));  // y 8..11 > 10
+            Assert.AreEqual(0, layout.Count);
+            Assert.AreEqual(PlacementResult.Ok, Place(Car, 1, 0, 6));            // x 1..10, z 6..10
+        }
+
+        [Test]
+        public void LargeFootprint_Rotated_SwapsXAndZ_AtTheGridEdge()
+        {
+            Assert.AreEqual(PlacementResult.OutOfBounds, Place(Car, 7, 0, 0, GridRotation.Deg90));  // x 7..11
+            Assert.AreEqual(PlacementResult.OutOfBounds, Place(Car, 0, 0, 2, GridRotation.Deg270)); // z 2..11
+            Assert.AreEqual(PlacementResult.Ok, Place(Car, 6, 0, 1, GridRotation.Deg90));           // x 6..10, z 1..10
+        }
+
+        [Test]
+        public void LargeFootprint_OverlapsNeighbour_ButTouchingIsFine()
+        {
+            Assert.AreEqual(PlacementResult.Ok, Place(Car, -10, 0, -10)); // x -10..-1, z -10..-6
+            Assert.AreEqual(PlacementResult.Overlaps, Place(Cube, -2, 0, -7)); // shares the corner cell (-2..-1, -7..-6)
+            Assert.AreEqual(PlacementResult.Overlaps, Place(Cube, -6, 2, -8)); // on the roof line, y 2..3 inside the car
+            Assert.AreEqual(PlacementResult.Ok, Place(Cube, -1, 0, -10));      // touching the right side
+            Assert.AreEqual(PlacementResult.Ok, Place(Cube, -10, 0, -6));      // touching the front
+            Assert.AreEqual(PlacementResult.Ok, Place(Cube, -6, 3, -8));       // on top of the roof
+        }
+
+        [Test]
+        public void LargeFootprint_Rotated_OverlapsAlongItsLongSide()
+        {
+            Assert.AreEqual(PlacementResult.Ok, Place(Car, 0, 0, 0, GridRotation.Deg90)); // x 0..3, z 0..8
+            Assert.AreEqual(PlacementResult.Overlaps, Place(Cube, 3, 0, 7));              // x 3..4, z 7..8
+            Assert.AreEqual(PlacementResult.Ok, Place(Cube, 4, 0, 7));                    // touching the side
+            Assert.AreEqual(PlacementResult.Overlaps, Place(Car, 1, 0, -2));              // unrotated, x 1..9, z -2..1
+            Assert.AreEqual(PlacementResult.Ok, Place(Car, -9, 0, 0));                    // touching the other side
+        }
+
+        [Test]
+        public void LargeFootprint_Move_RotatesInPlace_OrRefusesAtTheEdgeAndNextToObjects()
+        {
+            rules.TryPlace(layout, Car, new GridVector(0, 0, 0), GridRotation.Deg0, out var car);
+
+            // Overlapping its own old cells is fine.
+            Assert.AreEqual(PlacementResult.Ok, rules.TryMove(layout, car.InstanceId, new GridVector(1, 0, 1), GridRotation.Deg90));
+            layout.TryGet(car.InstanceId, out var moved);
+            Assert.AreEqual(new GridVector(1, 0, 1), moved.Position);
+            Assert.AreEqual(GridRotation.Deg90, moved.Rotation);
+
+            // Rotated it is 9 cells deep: z 2..11 leaves the area, the car keeps its place.
+            Assert.AreEqual(PlacementResult.OutOfBounds, rules.TryMove(layout, car.InstanceId, new GridVector(1, 0, 2), GridRotation.Deg90));
+            Place(Cube, -4, 0, 0);
+            Assert.AreEqual(PlacementResult.Overlaps, rules.TryMove(layout, car.InstanceId, new GridVector(-8, 0, 0), GridRotation.Deg0));
+            layout.TryGet(car.InstanceId, out var unchanged);
+            Assert.AreEqual(new GridVector(1, 0, 1), unchanged.Position);
+            Assert.AreEqual(GridRotation.Deg90, unchanged.Rotation);
         }
     }
 }

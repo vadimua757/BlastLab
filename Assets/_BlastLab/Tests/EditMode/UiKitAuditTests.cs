@@ -155,7 +155,7 @@ namespace BlastLab.Tests
             Wired<ShellView>(problems, "menuTransition");
             Wired<SettingsPanelView>(problems, "windowTransition");
             Wired<SaveLoadPanelView>(problems, "windowTransition");
-            Wired<BuildPanelView>(problems, "modeThemed", "slowThemed", "pauseThemed", "hintRoot", "duplicateButton", "trashZone");
+            Wired<BuildPanelView>(problems, "modeThemed", "slowThemed", "pauseThemed", "hintRoot", "duplicateButton", "trashZone", "tabStrip");
             Wired<TrashZoneView>(problems, "panel");
             Wired<CatalogButtonView>(problems, "themed");
             Wired<ShellView>(problems, "challengesButton", "challengeSelectScreen");

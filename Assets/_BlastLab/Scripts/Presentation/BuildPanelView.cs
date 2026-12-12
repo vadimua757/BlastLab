@@ -11,8 +11,10 @@ namespace BlastLab.Presentation
     /// and the trash zone for drag & drop.
     /// Launch mode: Reset (same launch again), Slow (slow motion) and Pause. Always:
     /// the Build/Launch switch and a short hint when an action is refused.
+    /// Tabs above the catalog (All / Blocks / Yard / Charges, <see cref="CatalogFilter"/>) narrow the row; switching tabs
+    /// keeps the chosen item even when its button is hidden.
     /// In a challenge (<see cref="SandboxBuilder.Restrictions"/> active) the catalog shows only the allowed charges,
-    /// Launch needs a placed charge and Reset is hidden (one launch is one attempt).
+    /// the tabs are hidden (All), Launch needs a placed charge and Reset is hidden (one launch is one attempt).
     /// </summary>
     public sealed class BuildPanelView : MonoBehaviour
     {
@@ -41,12 +43,19 @@ namespace BlastLab.Presentation
         [Tooltip("Drop zone that deletes a dragged object; shown only while dragging one.")]
         [SerializeField] private TrashZoneView trashZone;
         [SerializeField, Min(0.5f)] private float hintSeconds = 2f;
+        [Header("Catalog tabs (optional)")]
+        [Tooltip("Row of tab buttons above the catalog. Hidden in Launch mode and in a challenge.")]
+        [SerializeField] private GameObject tabStrip;
+        [Tooltip("One button per CatalogTab, in its order: All, Blocks, Yard, Charges.")]
+        [SerializeField] private ThemedButton[] tabButtons;
 
         private readonly List<CatalogButtonView> catalogButtons = new List<CatalogButtonView>();
         private SandboxBuilder builder;
         private PlacementController placement;
         private TimeController time;
         private float hintHideTime;
+        private CatalogTab activeTab = CatalogTab.All;
+        private ScrollRect catalogScroll;
 
         public int CatalogButtonCount => catalogButtons.Count;
 
@@ -70,6 +79,12 @@ namespace BlastLab.Presentation
             return false;
         }
 
+        /// <summary>The catalog tab chosen by the player (All in a challenge).</summary>
+        public CatalogTab ActiveTab => activeTab;
+
+        /// <summary>True while the tab row is shown (Build mode outside a challenge, when the scene has tabs).</summary>
+        public bool AreTabsShown => tabStrip != null && tabStrip.activeSelf;
+
         /// <summary>The trash zone for drag and drop, or null when the scene has none.</summary>
         public ITrashZone TrashZone => trashZone != null ? trashZone : null;
 
@@ -87,6 +102,7 @@ namespace BlastLab.Presentation
             builder = sandboxBuilder;
             placement = placementController;
             time = timeController;
+            catalogScroll = catalogPanel.GetComponent<ScrollRect>();
 
             foreach (var config in catalog.Objects)
             {
@@ -94,6 +110,14 @@ namespace BlastLab.Presentation
                 button.Bind(config, id => placement.SelectItem(id), placement);
                 catalogButtons.Add(button);
             }
+
+            if (tabButtons != null)
+                for (var i = 0; i < tabButtons.Length; i++)
+                {
+                    if (tabButtons[i] == null) continue;
+                    var tab = (CatalogTab)i;
+                    tabButtons[i].Button.onClick.AddListener(() => SelectTab(tab));
+                }
 
             undoButton.onClick.AddListener(OnUndo);
             redoButton.onClick.AddListener(OnRedo);
@@ -138,6 +162,22 @@ namespace BlastLab.Presentation
             resetButton.onClick.RemoveAllListeners();
             slowButton.onClick.RemoveAllListeners();
             pauseButton.onClick.RemoveAllListeners();
+            if (tabButtons != null)
+                foreach (var tabButton in tabButtons)
+                    if (tabButton != null) tabButton.Button.onClick.RemoveAllListeners();
+        }
+
+        /// <summary>
+        /// Shows only the items of <paramref name="tab"/> (and still only the allowed ones). Ignored in a challenge, where
+        /// the catalog always lists all allowed items. The chosen item stays chosen even if its button is hidden.
+        /// </summary>
+        public void SelectTab(CatalogTab tab)
+        {
+            if (builder.Restrictions.IsActive || activeTab == tab) return;
+            activeTab = tab;
+            ApplyCatalogFilter();
+            if (catalogScroll != null) catalogScroll.horizontalNormalizedPosition = 0f;
+            Refresh();
         }
 
         private void Update()
@@ -167,16 +207,27 @@ namespace BlastLab.Presentation
 
         private void OnObjectRemoved(int instanceId) => Refresh();
 
-        /// <summary>Shows only the catalog items the current rules allow and drops a chosen item that is no longer allowed.</summary>
+        /// <summary>
+        /// Shows only the catalog items the current rules allow and drops a chosen item that is no longer allowed.
+        /// A challenge resets the tabs to All.
+        /// </summary>
         private void ApplyRestrictions()
         {
-            foreach (var button in catalogButtons)
-            {
-                var allowed = builder.IsAllowed(button.Id);
-                if (button.gameObject.activeSelf != allowed) button.gameObject.SetActive(allowed);
-            }
+            if (builder.Restrictions.IsActive) activeTab = CatalogTab.All;
+            ApplyCatalogFilter();
             if (placement.ActiveItem.HasValue && !builder.IsAllowed(placement.ActiveItem.Value)) placement.SelectItem(null);
             Refresh();
+        }
+
+        // A button is shown if the rules allow its item and the current tab lists it.
+        private void ApplyCatalogFilter()
+        {
+            var tab = builder.Restrictions.IsActive ? CatalogTab.All : activeTab;
+            foreach (var button in catalogButtons)
+            {
+                var visible = builder.IsAllowed(button.Id) && CatalogFilter.IsVisible(button.Group, button.Category, tab);
+                if (button.gameObject.activeSelf != visible) button.gameObject.SetActive(visible);
+            }
         }
 
         private void Refresh()
@@ -208,6 +259,15 @@ namespace BlastLab.Presentation
 
             foreach (var button in catalogButtons)
                 button.SetSelected(placement.ActiveItem.HasValue && placement.ActiveItem.Value == button.Id);
+
+            if (tabStrip != null)
+            {
+                var showTabs = building && !builder.Restrictions.IsActive;
+                if (tabStrip.activeSelf != showTabs) tabStrip.SetActive(showTabs);
+            }
+            if (tabButtons != null)
+                for (var i = 0; i < tabButtons.Length; i++)
+                    if (tabButtons[i] != null) tabButtons[i].SetSelected(i == (int)activeTab);
         }
 
         private void ShowHint(PlacementResult result)

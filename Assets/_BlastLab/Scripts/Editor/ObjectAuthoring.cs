@@ -199,9 +199,19 @@ namespace BlastLab.Editor
             so.FindProperty("chargePowerLevel").intValue = Mathf.Clamp(request.ChargePowerLevel, 1, 5);
             so.FindProperty("materialKind").intValue = (int)request.MaterialKind;
             so.FindProperty("fractureStyle").intValue = (int)request.FractureStyle;
+            so.FindProperty("group").intValue = (int)request.Group;
             so.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.CreateAsset(config, $"{CatalogDir}/{request.Id}.asset");
             return config;
+        }
+
+        /// <summary>Adds <paramref name="config"/> to the catalog (before the charges) unless it is already listed.</summary>
+        public static void EnsureInCatalog(SandboxObjectConfig config)
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<ObjectCatalogConfig>(CatalogPath);
+            foreach (var entry in catalog.Objects)
+                if (entry == config) return;
+            AddToCatalog(config);
         }
 
         // Blocks and props go before the first charge, charges at the end (the order shown in the catalog panel).

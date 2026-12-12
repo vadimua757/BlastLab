@@ -24,6 +24,9 @@ namespace BlastLab.Editor
         public MaterialKind MaterialKind = MaterialKind.Wood;
         public FractureStyle FractureStyle = FractureStyle.Parts;
 
+        /// <summary>Catalog tab; Auto = by category.</summary>
+        public CatalogGroup Group = CatalogGroup.Auto;
+
         /// <summary>Charges only: abstract power level 1–5.</summary>
         public int ChargePowerLevel = 3;
 

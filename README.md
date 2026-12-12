@@ -24,7 +24,7 @@ Assets/_BlastLab/
 | BlastLab.Presentation | Application, Simulation, Domain, UnityEngine.UI, Unity.InputSystem |
 | BlastLab.Infrastructure | Domain, Application |
 | BlastLab.Core | Domain, Application, Presentation, Simulation, Infrastructure (composition root: GameBootstrapper, SandboxBootstrapper, SceneLoader, AppSettings, SavePaths, PreferencesApplier) |
-| BlastLab.Editor (Editor) | Domain, Simulation, Presentation, UnityEngine.UI (PlayFromMainMenu; UiKit* — меню BlastLab ▸ UI; FractureGenerator — меню BlastLab ▸ Generate Fracture Sets; Challenge* — меню BlastLab ▸ Challenges і Validate Challenges) |
+| BlastLab.Editor (Editor) | Domain, Simulation, Presentation, UnityEngine.UI (PlayFromMainMenu; UiKit* — меню BlastLab ▸ UI; FractureGenerator — меню BlastLab ▸ Generate Fracture Sets; YardPropsBuilder + LowPolyMesh — BlastLab ▸ Build Yard Props; GlassAssetsBuilder — BlastLab ▸ Build Glass Assets; Challenge* — меню BlastLab ▸ Challenges і Validate Challenges) |
 | BlastLab.Tests (Editor) | усі модулі |
 | BlastLab.Tests.PlayMode | Core, Application, Domain, Presentation, Simulation, Infrastructure, UnityEngine.UI, Unity.InputSystem |
 
@@ -54,6 +54,8 @@ Assets/_BlastLab/
 - Кнопки праворуч: **Rotate** (наступний об'єкт або виділений блок на 90°), **Copy**, **Delete**, **Undo** / **Redo**, **Launch** / **Build** (у режимі Launch редагування й drag заблоковані).
 - Сітка, ліміти й пороги drag (long-press, slop, кут «вгору» для каталогу, відступ прев'ю над пальцем, миттєвий drag виділеного блока) — `ScriptableObjects/PlacementSettings.asset`, каталог — `ScriptableObjects/Catalog/ObjectCatalog.asset`.
 
+**Вкладки каталогу** над панеллю: **Усе / Блоки / Двір / Заряди** — показують лише предмети своєї групи, порядок і `id` не змінюються. Група — поле `group` конфіга (у вікні New Object… — **Catalog tab**); `Auto` = за категорією: Block → «Блоки», Prop → «Двір», Charge → «Заряди». Тому **Metal Drum** і **Cardboard Box** (пропи) лежать у «Двір», а сарай (Block) потрапляє туди явно (`group = Yard`). У челенджі вкладки сховані, показано «Усе».
+
 **Каталог** (розмір у клітинках по 0,5 м; міцність — абстрактний рівень 1–5):
 
 | Предмет | id | Розмір | Міцність | Модель |
@@ -67,6 +69,9 @@ Assets/_BlastLab/
 | Steel Safe | block_heavy | 2×2×2 | 5 Reinforced | процедурна |
 | Metal Drum (проп) | prop_barrel | 1×2×1 | 1 Fragile | Poly Haven `Barrel_01` |
 | Cardboard Box (проп) | prop_cardboard_box | 1×1×1 | 1 Fragile | Poly Haven `cardboard_box_01` |
+| Wooden Shed (вкладка «Двір») | block_shed_wood | 8×6×8 | 2 Light | процедурна (Build Yard Props), ~1 940 трикутників, 18 уламків |
+| Wooden Fence (проп) | prop_fence_wood | 6×3×1 | 1 Fragile | процедурна (Build Yard Props), ~390 трикутників, 20 уламків |
+| Mailbox (проп) | prop_mailbox | 1×3×1 | 1 Fragile | процедурна (Build Yard Props), ~160 трикутників, 2 уламки |
 | Dynamite … Explosive Barrel | charge_* | див. нижче | — | процедурні; Explosive Barrel — Poly Haven `Barrel_01` (explosive) |
 
 ## Руйнування (режим Launch)
@@ -79,7 +84,9 @@ Assets/_BlastLab/
 - У режимі Launch замість інструментів будівництва: **Reset** — той самий запуск ще раз (усе стає як було розставлено, без виходу в Build), **Slow** — сповільнення 0,25× (крок фізики теж зменшується, тож рух плавний), **Pause** — пауза (камеру можна крутити). Повернення в Build або вихід з Sandbox завжди повертає нормальну швидкість.
 - Налаштування — `ScriptableObjects/DestructionSettings.asset` (ігрові значення, не фізичні властивості матеріалів).
 - **Як ламаються предмети (TASK 006B):** кожен предмет має заздалегідь згенерований набір уламків (`ScriptableObjects/Fracture`) — брус розколюється на довгі тріски вздовж волокон, бетонна колона на брили (з «нутром» на зламі), ящик і піддони на дошки, бочка на клепки, обручі й дно, коробка на панелі, мішки цементу розлітаються, сейф втрачає дверцята, металева бочка лишається цілою. Після зміни префаба запустіть **BlastLab ▸ Generate Fracture Sets**.
-- Матеріал предмета (`MaterialKindSettings.asset`: дерево, бетон, метал, картон, сипке) задає тертя й пружність уламків, ігрову щільність (масу), колір пилу й дрібних уламків та звук руйнування (синтезований). Уламки лежать 20 с (пул 300).
+- **Предмети двору (TASK 014):** сарай розпадається на 18 частин (стінові панелі з дощок, двері, фронтон, половини даху, гребінь), паркан — на штахети, прожилини й стовпи (20), поштова скринька — на стовп і скриньку цілими (2). Їхні уламки — це ті самі дошки й частини моделі, зібрані інструментом **BlastLab ▸ Build Yard Props** (стиль `Prebuilt`; **Generate Fracture Sets** їх не чіпає).
+- Матеріал предмета (`MaterialKindSettings.asset`: дерево, бетон, метал, картон, сипке, **скло**) задає тертя й пружність уламків, ігрову щільність (масу), колір пилу й дрібних уламків, звук руйнування (синтезований) і час життя уламків (0 = загальний із `DestructionSettings`; застосовується в грі з TASK 014b). Уламки лежать 20 с (пул 300).
+- **Скло** (`MaterialKind.Glass`): легкі слизькі уламки з невеликим відскоком (`Art/Physics/Glass.physicMaterial`), без пилу, лише блискітки, дзвінкий звук `Audio/Break_Glass_*.wav` (синтезований, 3 варіанти) і коротший час життя — 6 с (діє з TASK 014b). Матеріал уламків `Art/Materials/Items/Glass_Shard.mat` — стандартний URP Lit, Transparent, без тіней (без нових шейдерів). Усе це створює **BlastLab ▸ Build Glass Assets**; скляні частини предметів з'являться з авто (TASK 014b).
 
 ## Прогрес
 Див. `AGENTS.md` (правила роботи) і git log.
@@ -135,7 +142,7 @@ File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application I
 | Одночасні ефекти вибуху | 6 (далі перевикористовується найстаріший) | `ScriptableObjects/VfxSettings.asset` |
 | Частинок на один ефект | до ~140 (1+24+30+30+40 max) | префаб `BlastEffect` |
 | Одночасні звуки | 6 | `ScriptableObjects/SoundSettings.asset` |
-| Уламки | 240 | `ScriptableObjects/DestructionSettings.asset` |
+| Уламки | 300 (до 24 частин у наборі уламків одного предмета; виняток — `block_slab`, 28) | `ScriptableObjects/DestructionSettings.asset` |
 
 - Усі пули створюються на старті сцени (`BoundedPool<T>` в Application), тож вибухи не створюють об'єктів.
 - Unity-модуль **Particle System** (вбудований, `com.unity.modules.particlesystem`) увімкнено в `Packages/manifest.json`.
@@ -146,15 +153,19 @@ File ▸ Build Profiles ▸ Android ▸ Switch Platform ▸ Build. Application I
    - **Model** — перетягніть модель; розмір у клітинках (0,5 м) і назва підставляться самі (кнопка **Suggest** — заново).
    - **Id** — стабільний ідентифікатор (`block_…`, `prop_…`, `charge_…`; малі латинські літери, цифри, `_`). Після релізу не змінювати: він зберігається в сценах.
    - **Category** — Block / Prop / Charge. Для Charge — **Power level** 1–5 (абстрактний ігровий рівень).
-   - **Durability** (1–5), **Material** (дерево, бетон, метал, картон, сипке — фізика, пил, звук уламків) і **Break style**:
+   - **Catalog tab** — вкладка каталогу (`Auto` = за категорією).
+   - **Durability** (1–5), **Material** (дерево, бетон, метал, картон, сипке, скло — фізика, пил, звук уламків) і **Break style**:
      *Parts* — модель розлітається на свої частини (одна частина = цілий предмет, як металева бочка);
      *Planks* — ящик на дошки; *Staves* — бочка на клепки; *Panels* — коробка на панелі;
-     *Voronoi* — уламки процедурних частин з мешами `Box_*`.
+     *Voronoi* — уламки процедурних частин з мешами `Box_*`;
+     *Prebuilt* — уламки будує окремий Editor-інструмент разом із моделлю (див. нижче), тут не генеруються.
    - **Keep proportions** — вписати без спотворень (вимкнено = розтягнути на весь розмір).
 3. **Create** — інструмент сам створить префаб (pivot унизу по центру, колайдер = розмір), конфіг, запис у каталозі (блоки й пропи — перед зарядами), набір уламків та іконку. Об'єкт одразу з'являється в панелі Sandbox.
 4. Перевірка: **BlastLab ▸ Validate Catalog** (пише проблеми в Console) і Test Runner ▸ EditMode.
 
 Інші команди меню **BlastLab**: **Generate Fracture Sets** (після зміни префабів), **Rebuild Catalog Icons** (після зміни вигляду).
+
+**Процедурні предмети двору (Prebuilt):** **BlastLab ▸ Build Yard Props** (`Scripts/Editor/YardPropsBuilder.cs`, примітиви — `LowPolyMesh.cs`: дошка, скошений брус, призма з профілю, циліндр) будує сарай, паркан і поштову скриньку з дощок/частин. Кожна частина — окремий уламок набору `ScriptableObjects/Fracture/<id>_Fracture.asset` (стиль `Prebuilt`), а ціла модель — ці ж частини, злиті в один меш із 1–2 матеріалами (`Art/Models/Yard/<id>.asset`, плюс `<id>_Model.prefab`). Префаб: один `BoxCollider` на корені за розміром у клітинках, дочірній `Visual` без колайдерів. Якщо запису в каталозі немає — створюється через `ObjectAuthoring.Create` (перед зарядами); якщо є — оновлюється на місці (GUID, `id` і порядок не змінюються), іконка перерендерюється. Запуск повторюваний: змініть константи в `YardPropsBuilder` і запустіть знову. Бюджети (трикутники на предмет, ≤ 24 уламки) — `Scripts/Editor/YardBudgets.cs`, їх перевіряє **Validate Catalog**. Моделей сараю, дерев'яного паркана й поштової скриньки в Poly Haven немає (є лише сітчастий паркан ~89 тис. трикутників), тому вони процедурні.
 
 ## Оточення: кар'єр
 - Зона будівництва — рівний бетонний майданчик 44 × 44 м (сітка ±20 м), навколо — дно кар'єру зі щебеню (колайдер для уламків), терасовані скельні стіни, валуни, бетонні відбійники з трьох боків майданчика.

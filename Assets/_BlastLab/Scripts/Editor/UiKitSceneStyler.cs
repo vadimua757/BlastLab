@@ -31,6 +31,10 @@ namespace BlastLab.Editor
         public const float OverlayStatsMinWidth = 340f;
         /// <summary>The app version caption in the main menu safe area.</summary>
         public const string VersionLabelName = "VersionLabel";
+        /// <summary>The row of catalog tab buttons above the catalog panel.</summary>
+        public const string CatalogTabsName = "CatalogTabs";
+        /// <summary>Tab button labels, in <see cref="CatalogTab"/> order.</summary>
+        public static readonly string[] CatalogTabLabels = { "Усе", "Блоки", "Двір", "Заряди" };
 
         private const float ToolsWidth = 240f;
         private const float ToolsMargin = 20f;
@@ -46,6 +50,8 @@ namespace BlastLab.Editor
         private const float VersionLabelInset = 16f;
         private const float VersionLabelWidth = 400f;
         private const float VersionLabelHeight = 40f;
+        private const float CatalogTabWidth = 220f;
+        private const float CatalogTabGap = 12f;
 
         private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
         private static readonly Vector2 TopRight = new Vector2(1f, 1f);
@@ -301,6 +307,7 @@ namespace BlastLab.Editor
         private static void StyleBuildPanel(BuildPanelView build, UiTheme theme)
         {
             Panel(GetRef<GameObject>(build, "catalogPanel"), theme, UiColorRole.Surface, blocksInput: true);
+            StyleCatalogTabs(build, theme);
 
             // Tools: a panel hugging the buttons in the bottom-right corner (was a full-height invisible column).
             var undo = GetRef<Button>(build, "undoButton");
@@ -334,6 +341,46 @@ namespace BlastLab.Editor
             var hint = StyleHint(GetRef<Text>(build, "hintText"), theme);
             SetRef(build, "hintRoot", hint);
             StyleTrashZone(build, hint.transform, theme);
+        }
+
+        /// <summary>
+        /// Catalog tabs: a row of four buttons («Усе / Блоки / Двір / Заряди») right above the catalog panel, aligned to its
+        /// left edge. No background: taps between the buttons reach the scene. Fixed sizes (no layout group), so the
+        /// scene file is the same after every run.
+        /// </summary>
+        private static void StyleCatalogTabs(BuildPanelView build, UiTheme theme)
+        {
+            var catalog = (RectTransform)GetRef<GameObject>(build, "catalogPanel").transform;
+            var strip = Child(catalog.parent, CatalogTabsName);
+            Place(strip, catalog.GetSiblingIndex() + 1);
+            var count = CatalogTabLabels.Length;
+            Rect(strip, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(catalog.offsetMin.x, catalog.offsetMax.y + CatalogTabGap),
+                new Vector2(count * CatalogTabWidth + (count - 1) * CatalogTabGap, theme.ButtonHeight));
+
+            var tabs = new ThemedButton[count];
+            for (var i = 0; i < count; i++)
+            {
+                var rect = Child(strip, "Tab" + (CatalogTab)i);
+                Place(rect, i);
+                Rect(rect, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(i * (CatalogTabWidth + CatalogTabGap), 0f),
+                    new Vector2(CatalogTabWidth, theme.ButtonHeight));
+                Ensure<Image>(rect.gameObject);
+                var button = Ensure<Button>(rect.gameObject);
+
+                var label = Ensure<Text>(Child(rect, "Label").gameObject);
+                if (label.text != CatalogTabLabels[i]) label.text = CatalogTabLabels[i];
+                tabs[i] = Button(button, theme, UiButtonStyle.Secondary, UiIcon.None);
+                // Unity raises the unused best-fit maximum to the font size when it loads a scene; match it so a rerun changes nothing.
+                if (label.resizeTextMaxSize < label.fontSize) label.resizeTextMaxSize = label.fontSize;
+            }
+
+            SetRef(build, "tabStrip", strip.gameObject);
+            var serialized = new SerializedObject(build);
+            var array = serialized.FindProperty("tabButtons")
+                        ?? throw new InvalidOperationException("BuildPanelView has no serialized field 'tabButtons'");
+            array.arraySize = count;
+            for (var i = 0; i < count; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = tabs[i];
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>The Duplicate tool button: a copy of the Rotate button (same size and kit), right after it.</summary>
