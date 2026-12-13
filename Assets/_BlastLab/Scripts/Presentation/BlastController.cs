@@ -97,8 +97,7 @@ namespace BlastLab.Presentation
                 var body = hit.attachedRigidbody;
                 if (body == null || !body.TryGetComponent<DestructibleBlock>(out var block)) continue;
 
-                BlastResolver.Evaluate(profile, center, hit.ClosestPoint(center), out var damage, out _);
-                block.ApplyDamage(damage);
+                block.ApplyBlast(profile, center, hit.ClosestPoint(center));
             }
 
             // Pass 2: push everything that moves now, including fresh debris.

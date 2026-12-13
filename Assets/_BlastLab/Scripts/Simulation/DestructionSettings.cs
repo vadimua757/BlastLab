@@ -23,6 +23,14 @@ namespace BlastLab.Simulation
         [Tooltip("Rigidbody mass per grid cell of a block.")]
         [SerializeField, Min(0.01f)] private float massPerCell = 1f;
 
+        [Header("Impacts on multi-part objects (car, bicycle)")]
+        [Tooltip("Hits that change the object's speed by less than this (m/s) do no damage. Ordinary landings after a push stay below it.")]
+        [SerializeField, Min(0f)] private float assemblyImpactSpeedThreshold = 6f;
+        [Tooltip("Game damage per m/s of speed change above the threshold.")]
+        [SerializeField, Min(0f)] private float assemblyImpactDamagePerSpeed = 3f;
+        [Tooltip("Most damage one hit can do, as a share of the body's integrity.")]
+        [SerializeField, Range(0f, 1f)] private float assemblyImpactMaxShare = 0.15f;
+
         [Header("Debris")]
         [Tooltip("Chunks prepared at scene start. When all are in use, the oldest chunk is reused.")]
         [SerializeField, Min(8)] private int debrisCapacity = 300;
@@ -38,6 +46,9 @@ namespace BlastLab.Simulation
         public float ImpactDamagePerImpulse => impactDamagePerImpulse;
         public float WakeSpeed => wakeSpeed;
         public float MassPerCell => massPerCell;
+        public float AssemblyImpactSpeedThreshold => assemblyImpactSpeedThreshold;
+        public float AssemblyImpactDamagePerSpeed => assemblyImpactDamagePerSpeed;
+        public float AssemblyImpactMaxShare => assemblyImpactMaxShare;
         public int DebrisCapacity => debrisCapacity;
         public float DebrisScale => debrisScale;
         public float DebrisScatter => debrisScatter;

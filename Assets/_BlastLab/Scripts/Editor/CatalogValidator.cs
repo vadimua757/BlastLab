@@ -64,8 +64,12 @@ namespace BlastLab.Editor
                     problems.Add($"{name}: no break pieces (BlastLab ▸ Generate Fracture Sets).");
 
                 var pieceLimit = YardBudgets.PieceLimit(config.Id);
-                if (config.Fracture != null && config.Fracture.Fragments.Count > pieceLimit)
-                    problems.Add($"{name}: {config.Fracture.Fragments.Count} break pieces, budget {pieceLimit}.");
+                var pieces = (config.Fracture != null ? config.Fracture.Fragments.Count : 0)
+                    + (config.Assembly != null ? config.Assembly.PieceCount : 0);
+                if (pieces > pieceLimit)
+                    problems.Add($"{name}: {pieces} break pieces (detached parts included), budget {pieceLimit}.");
+
+                ValidateAssembly(name, config.Prefab, config.Assembly, problems);
 
                 if (YardBudgets.TryGetTriangleBudget(config.Id, out var triangleBudget))
                 {
@@ -76,6 +80,94 @@ namespace BlastLab.Editor
 
             ValidateMaterialKinds(problems);
             return problems;
+        }
+
+        /// <summary>
+        /// Multi-part objects: the prefab's <see cref="PartAssembly"/> must match <paramref name="assembly"/> (one renderer per
+        /// part, each on its own child), the root must hold the only collider (a BoxCollider, so a blast hits the object
+        /// once), and dent stage meshes must keep the intact body's vertex count. A prefab with a PartAssembly but no
+        /// assembly config is reported too (its parts would never come off).
+        /// </summary>
+        public static void ValidateAssembly(string name, GameObject prefab, AssemblyConfig assembly, List<string> problems)
+        {
+            if (prefab == null) return;
+            var partAssembly = prefab.GetComponent<PartAssembly>();
+            if (assembly == null)
+            {
+                if (partAssembly != null) problems.Add($"{name}: prefab has a PartAssembly but the config has no assembly.");
+                return;
+            }
+            if (partAssembly == null)
+            {
+                problems.Add($"{name}: assembly {assembly.name} needs a PartAssembly on the prefab root.");
+                return;
+            }
+
+            if ((prefab.transform.localScale - Vector3.one).sqrMagnitude > 1e-6f)
+                problems.Add($"{name}: prefab root scale must be 1 (part boxes are in root space).");
+
+            var colliders = prefab.GetComponentsInChildren<Collider>(true);
+            if (colliders.Length != 1 || !(colliders[0] is BoxCollider) || colliders[0].gameObject != prefab)
+                problems.Add($"{name}: a multi-part object needs exactly one collider, a BoxCollider on the root ({colliders.Length} found).");
+
+            var parts = assembly.Parts;
+            if (partAssembly.PartCount != parts.Count)
+                problems.Add($"{name}: {partAssembly.PartCount} part renderers for {parts.Count} assembly parts.");
+
+            var bodyFilter = partAssembly.BodyFilter;
+            if (bodyFilter == null || bodyFilter.sharedMesh == null) problems.Add($"{name}: PartAssembly has no body mesh.");
+
+            var seen = new HashSet<GameObject>();
+            for (var i = 0; i < partAssembly.PartCount; i++)
+            {
+                var renderer = partAssembly.GetPartRenderer(i);
+                if (renderer == null)
+                {
+                    problems.Add($"{name}: part renderer {i} is empty.");
+                    continue;
+                }
+                var owner = renderer.gameObject;
+                if (owner == prefab || (bodyFilter != null && owner == bodyFilter.gameObject) || !owner.transform.IsChildOf(prefab.transform))
+                    problems.Add($"{name}: part renderer {i} must be on its own child object (it is hidden when the part goes).");
+                else if (!seen.Add(owner))
+                    problems.Add($"{name}: part renderer {i} shares its object with another part.");
+            }
+
+            for (var i = 0; i < parts.Count; i++)
+            {
+                var part = parts[i];
+                var label = part != null && !string.IsNullOrEmpty(part.name) ? part.name : i.ToString();
+                if (part == null || part.pieces == null || part.pieces.Length == 0)
+                {
+                    problems.Add($"{name}: part {label} has no pieces.");
+                    continue;
+                }
+                for (var p = 0; p < part.pieces.Length; p++)
+                    if (part.pieces[p].mesh == null) problems.Add($"{name}: part {label} piece {p} has no mesh.");
+                if (part.kind == AssemblyPartKind.Glass && part.material != MaterialKind.Glass)
+                    problems.Add($"{name}: glass part {label} should use MaterialKind.Glass.");
+            }
+
+            var stages = assembly.StageFractions;
+            for (var i = 0; i < stages.Count; i++)
+            {
+                if (!(stages[i] > 0f && stages[i] < 1f) || (i > 0 && !(stages[i] < stages[i - 1])))
+                {
+                    problems.Add($"{name}: stage fractions must be strictly descending, each between 0 and 1.");
+                    break;
+                }
+            }
+
+            var meshes = assembly.BodyStageMeshes;
+            if (meshes.Count != 0 && meshes.Count != stages.Count)
+                problems.Add($"{name}: {meshes.Count} stage meshes for {stages.Count} stages.");
+            var intact = bodyFilter != null ? bodyFilter.sharedMesh : null;
+            for (var i = 0; i < meshes.Count; i++)
+            {
+                if (meshes[i] == null) problems.Add($"{name}: stage mesh {i + 1} is empty.");
+                else if (intact != null && meshes[i].vertexCount != intact.vertexCount)
+                    problems.Add($"{name}: stage mesh {i + 1} has {meshes[i].vertexCount} vertices, the body has {intact.vertexCount}.");
+            }
         }
 
         /// <summary>Every <see cref="MaterialKind"/> needs an entry in MaterialKindSettings (pieces, dust, sound).</summary>

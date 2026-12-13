@@ -15,8 +15,11 @@ namespace BlastLab.Editor
     /// For each one it makes the break pieces (planks, panels, parts), merges them into the intact model
     /// (one mesh, up to two materials) in Art/Models/Yard, writes the prefab and a Prebuilt FractureSet whose pieces are
     /// exactly those parts, and creates the catalog entry through <see cref="ObjectAuthoring.Create"/> when it is missing.
-    /// Rerunning updates everything in place (asset GUIDs, ids and catalog order stay). Tune the constants and rerun,
-    /// then BlastLab ▸ Rebuild Catalog Icons is done automatically when a graphics device is available.
+    /// It also builds the multi-part objects that are damaged gradually (TASK 014b: sedan, bicycle): a body with dent
+    /// stage meshes (<see cref="DentBaker"/>) and break pieces, plus parts on their own child objects (wheels, doors,
+    /// glass…) with their pool pieces, all described by an <see cref="AssemblyConfig"/>.
+    /// Rerunning updates everything in place (asset GUIDs, ids and catalog order stay). Tune the constants and rerun;
+    /// catalog icons are re-rendered automatically when a graphics device is available.
     /// </summary>
     public static class YardPropsBuilder
     {
@@ -68,7 +71,11 @@ namespace BlastLab.Editor
         /// <summary>Ids of the objects this tool owns.</summary>
         public static IEnumerable<string> Ids
         {
-            get { foreach (var spec in Specs) yield return spec.Id; }
+            get
+            {
+                foreach (var spec in Specs) yield return spec.Id;
+                foreach (var spec in AssemblySpecs) yield return spec.Id;
+            }
         }
 
         [MenuItem("BlastLab/Build Yard Props")]
@@ -77,6 +84,8 @@ namespace BlastLab.Editor
             EnsureFolder("Assets/_BlastLab/Art/Models", "Yard");
             var report = new List<string>();
             foreach (var spec in Specs) report.Add(Build(spec));
+            EnsureOwnMaterials();
+            foreach (var spec in AssemblySpecs) report.Add(BuildAssembly(spec));
             AssetDatabase.SaveAssets();
             Debug.Log("BlastLab: yard props built.\n" + string.Join("\n", report));
         }
@@ -145,7 +154,7 @@ namespace BlastLab.Editor
 
             var prefab = WritePrefab(spec, footprint, modelMesh, materials);
             var set = WriteFractureSet(spec.Id, fragments, pieceMeshes);
-            UpdateConfig(config, spec, prefab, set);
+            UpdateConfig(config, spec.DisplayName, spec.Category, spec.Durability, spec.Cells, spec.Kind, spec.Group, prefab, set, null);
             ObjectAuthoring.EnsureInCatalog(config);
 
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) CatalogIconRenderer.Render(config);
@@ -170,14 +179,17 @@ namespace BlastLab.Editor
         }
 
         // A plain model prefab (mesh + materials) next to the mesh: the "model" New Object… would take.
-        private static GameObject SaveModelPrefab(PropSpec spec, Mesh mesh, Material[] materials)
+        private static GameObject SaveModelPrefab(PropSpec spec, Mesh mesh, Material[] materials) =>
+            SaveModelPrefab(spec.Id, mesh, materials, $"{ModelDir}/{spec.Id}_Model.prefab");
+
+        private static GameObject SaveModelPrefab(string id, Mesh mesh, Material[] materials, string path)
         {
-            var go = new GameObject(spec.Id + "_Model");
+            var go = new GameObject(id + "_Model");
             try
             {
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterials = materials;
-                return PrefabUtility.SaveAsPrefabAsset(go, $"{ModelDir}/{spec.Id}_Model.prefab");
+                return PrefabUtility.SaveAsPrefabAsset(go, path);
             }
             finally
             {
@@ -242,27 +254,29 @@ namespace BlastLab.Editor
                 set = ScriptableObject.CreateInstance<FractureSet>();
                 AssetDatabase.CreateAsset(set, path);
             }
-            foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(path))
-                if (sub is Mesh) Object.DestroyImmediate(sub, true);
-            foreach (var mesh in meshes) AssetDatabase.AddObjectToAsset(mesh, set);
-            set.SetFragments(fragments.ToArray());
+            var stored = SyncSubMeshes(set, meshes); // same file ids on rerun
+            var result = fragments.ToArray();
+            for (var i = 0; i < result.Length; i++) result[i].mesh = stored[i];
+            set.SetFragments(result);
             EditorUtility.SetDirty(set);
             return set;
         }
 
-        // Id and catalog position never change; the rest follows the spec.
-        private static void UpdateConfig(SandboxObjectConfig config, PropSpec spec, GameObject prefab, FractureSet set)
+        // Id and catalog position never change; the rest follows the spec. Assembly: multi-part objects only (else null).
+        private static void UpdateConfig(SandboxObjectConfig config, string displayName, ObjectCategory category, DurabilityTier durability,
+            Vector3Int cells, MaterialKind kind, CatalogGroup group, GameObject prefab, FractureSet set, AssemblyConfig assembly)
         {
             var so = new SerializedObject(config);
-            so.FindProperty("displayName").stringValue = spec.DisplayName;
-            so.FindProperty("category").intValue = (int)spec.Category;
-            so.FindProperty("durability").intValue = (int)spec.Durability;
-            so.FindProperty("sizeInCells").vector3IntValue = spec.Cells;
+            so.FindProperty("displayName").stringValue = displayName;
+            so.FindProperty("category").intValue = (int)category;
+            so.FindProperty("durability").intValue = (int)durability;
+            so.FindProperty("sizeInCells").vector3IntValue = cells;
             so.FindProperty("prefab").objectReferenceValue = prefab;
-            so.FindProperty("materialKind").intValue = (int)spec.Kind;
+            so.FindProperty("materialKind").intValue = (int)kind;
             so.FindProperty("fractureStyle").intValue = (int)FractureStyle.Prebuilt;
-            so.FindProperty("group").intValue = (int)spec.Group;
+            so.FindProperty("group").intValue = (int)group;
             so.FindProperty("fracture").objectReferenceValue = set;
+            so.FindProperty("assembly").objectReferenceValue = assembly;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(config);
         }
@@ -510,6 +524,761 @@ namespace BlastLab.Editor
             return new List<Piece> { postPiece, box };
         }
 
+        // ---------- Multi-part objects (TASK 014b) ----------
+
+        private const string AssemblyDir = "Assets/_BlastLab/ScriptableObjects/Assembly";
+
+        // Sub-mesh slots of multi-part objects: 0 = paint, 1 = rubber / dark trim, 2 = glass (sedan) or chrome (bicycle).
+        private const int Paint = 0;
+        private const int Rubber = 1;
+        private const int Accent = 2;
+
+        /// <summary>Materials this tool owns (URP Lit, no textures): created when missing, updated on every run.</summary>
+        private static readonly (string Name, Color Color, float Metallic, float Smoothness)[] OwnMaterials =
+        {
+            ("Car_Paint", new Color(0.42f, 0.47f, 0.52f), 0.55f, 0.66f),     // one neutral blue-grey for every car body
+            ("Rubber_Dark", new Color(0.055f, 0.055f, 0.06f), 0f, 0.22f),    // tyres, bumpers, trim
+            ("Glass_Tinted", new Color(0.07f, 0.095f, 0.115f), 0.2f, 0.93f), // intact windows: opaque, glossy, tinted
+        };
+
+        /// <summary>Description of one multi-part object and the code that builds its body and parts.</summary>
+        private sealed class AssemblySpec
+        {
+            public string Id;
+            public string DisplayName;
+            public ObjectCategory Category;
+            public DurabilityTier Durability;
+            public Vector3Int Cells;
+            public MaterialKind Kind;
+            public CatalogGroup Group;
+            public string[] Materials; // per sub-mesh slot: Paint, Rubber, Accent
+            public float BodyIntegrityScale;
+            public float[] StageFractions;
+            public float DentDepth;     // deepest dent at the last stage, metres; 0 = no stage meshes
+            public float DentMinHeight; // vertices below this (underbody) never move
+            public Func<AssemblyModel> Build;
+        }
+
+        private sealed class PartModel
+        {
+            public string Name;
+            public AssemblyPartKind Kind;
+            public MaterialKind Material;
+            public float IntegrityScale;
+            public int DetachAtBodyStage;
+            public readonly List<Piece> Pieces = new List<Piece>();
+        }
+
+        private sealed class AssemblyModel
+        {
+            public readonly List<Piece> Body = new List<Piece>();
+            public readonly List<PartModel> Parts = new List<PartModel>();
+
+            public PartModel Part(string name, AssemblyPartKind kind, MaterialKind material, float integrityScale, int detachAtBodyStage)
+            {
+                var part = new PartModel
+                {
+                    Name = name, Kind = kind, Material = material, IntegrityScale = integrityScale, DetachAtBodyStage = detachAtBodyStage,
+                };
+                Parts.Add(part);
+                return part;
+            }
+        }
+
+        // Integrity (abstract game points) = durability-tier integrity × scale; Medium = 70, Fragile = 20
+        // (DestructionSettings). Tuned against the catalog charges (AssemblyBalancePlayModeTests): Lv1 close by dents and
+        // breaks glass, Lv3 close by knocks parts off, Lv5 close by breaks the body.
+        private const float SedanBodyScale = 2.5f;
+        private const float SedanGlassScale = 0.2f;
+        private const float SedanPanelScale = 0.9f; // wheels, doors: just above what Lv1 does at point blank (60)
+        private const float SedanHoodScale = 0.8f;
+        private const float BicycleBodyScale = 3f;
+        private const float BicyclePartScale = 0.6f;
+
+        private static readonly AssemblySpec[] AssemblySpecs =
+        {
+            new AssemblySpec
+            {
+                Id = "prop_car_sedan", DisplayName = "Sedan", Category = ObjectCategory.Prop, Durability = DurabilityTier.Medium,
+                Cells = new Vector3Int(9, 3, 4), Kind = MaterialKind.Metal, Group = CatalogGroup.Auto,
+                Materials = new[] { "Car_Paint", "Rubber_Dark", "Glass_Tinted" },
+                BodyIntegrityScale = SedanBodyScale, StageFractions = new[] { 0.75f, 0.4f },
+                DentDepth = 0.1f, DentMinHeight = 0.32f, Build = BuildSedan,
+            },
+            new AssemblySpec
+            {
+                Id = "prop_bicycle", DisplayName = "Bicycle", Category = ObjectCategory.Prop, Durability = DurabilityTier.Fragile,
+                Cells = new Vector3Int(4, 2, 1), Kind = MaterialKind.Metal, Group = CatalogGroup.Auto,
+                Materials = new[] { "Car_Paint", "Rubber_Dark", "SafeChrome" },
+                BodyIntegrityScale = BicycleBodyScale, StageFractions = new[] { 0.75f, 0.4f },
+                DentDepth = 0f, Build = BuildBicycle,
+            },
+        };
+
+        private static void EnsureOwnMaterials()
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            foreach (var (name, color, metallic, smoothness) in OwnMaterials)
+            {
+                var path = $"{ItemMaterials}/{name}.mat";
+                var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                var created = material == null;
+                if (created) material = new Material(shader) { name = name };
+                material.SetColor("_BaseColor", color);
+                material.SetColor("_Color", color);
+                material.SetFloat("_Metallic", metallic);
+                material.SetFloat("_Smoothness", smoothness);
+                if (created) AssetDatabase.CreateAsset(material, path);
+                else EditorUtility.SetDirty(material);
+            }
+        }
+
+        private static string BuildAssembly(AssemblySpec spec)
+        {
+            var materials = new Material[spec.Materials.Length];
+            for (var i = 0; i < materials.Length; i++) materials[i] = LoadMaterial(spec.Materials[i]);
+            var shardMaterial = AssetDatabase.LoadAssetAtPath<Material>(GlassAssetsBuilder.ShardMaterialPath);
+            if (shardMaterial == null) throw new InvalidOperationException("YardPropsBuilder: run BlastLab ▸ Build Glass Assets first.");
+
+            var model = spec.Build();
+            var footprint = (Vector3)spec.Cells * ObjectAuthoring.CellSize;
+            EnsureFolder(ModelDir, spec.Id);
+            var dir = $"{ModelDir}/{spec.Id}";
+            var everything = new LowPolyMesh(3); // the whole object as one mesh: the "model" New Object… would take
+
+            // Body: its break pieces merged into one mesh (root space; child "Body" sits at the pivot).
+            var bodyBuilder = new LowPolyMesh(3);
+            var bodyFragments = new List<FractureSet.Fragment>();
+            var bodyPieceMeshes = new List<Mesh>();
+            foreach (var piece in model.Body)
+            {
+                piece.Finish(out var position, out var rotation);
+                bodyBuilder.Append(piece.Mesh, Matrix4x4.TRS(position, rotation, Vector3.one));
+                bodyFragments.Add(MakeFragment(spec.Id, piece, materials, null, bodyPieceMeshes));
+            }
+            everything.Append(bodyBuilder, Matrix4x4.identity);
+            var bodyMesh = SaveMesh(bodyBuilder.ToMesh($"{spec.Id}_body", true, out var bodyUsed), $"{dir}/Body.asset");
+            var bodyMaterials = Pick(materials, bodyUsed);
+
+            // Parts: one child each, centred on the part's box. Glass shows tinted panes and breaks into see-through shards.
+            var configParts = new List<AssemblyConfig.Part>();
+            var partMeshes = new List<Mesh>();
+            var visuals = new List<(string Name, Mesh Mesh, Material[] Materials, Vector3 Position)>();
+            var partPieces = 0;
+            foreach (var part in model.Parts)
+            {
+                var posed = new LowPolyMesh(3);
+                foreach (var piece in part.Pieces)
+                {
+                    piece.Finish(out var position, out var rotation);
+                    posed.Append(piece.Mesh, Matrix4x4.TRS(position, rotation, Vector3.one));
+                }
+                var bounds = posed.Bounds;
+                var visual = new LowPolyMesh(3);
+                visual.Append(posed, Matrix4x4.Translate(-bounds.center));
+                everything.Append(posed, Matrix4x4.identity);
+
+                var glass = part.Kind == AssemblyPartKind.Glass;
+                var fragments = new FractureSet.Fragment[part.Pieces.Count];
+                for (var p = 0; p < fragments.Length; p++)
+                    fragments[p] = MakeFragment(spec.Id, part.Pieces[p], materials, glass ? shardMaterial : null, partMeshes);
+                partPieces += fragments.Length;
+
+                var visualMesh = SaveMesh(visual.ToMesh($"{spec.Id}_{part.Name}", true, out var used), $"{dir}/{part.Name}.asset");
+                visuals.Add((part.Name, visualMesh, Pick(materials, used), bounds.center));
+                configParts.Add(new AssemblyConfig.Part
+                {
+                    name = part.Name,
+                    kind = part.Kind,
+                    material = part.Material,
+                    integrityScale = part.IntegrityScale,
+                    detachAtBodyStage = part.DetachAtBodyStage,
+                    localCenter = bounds.center,
+                    localExtents = bounds.extents + Vector3.one * 0.02f,
+                    pieces = fragments,
+                });
+            }
+
+            var size = everything.Bounds;
+            if (size.min.y < -1e-3f || size.max.y > footprint.y + 1e-3f ||
+                Mathf.Abs(size.center.x) + size.extents.x > footprint.x * 0.5f + 1e-3f ||
+                Mathf.Abs(size.center.z) + size.extents.z > footprint.z * 0.5f + 1e-3f)
+                Debug.LogWarning($"BlastLab: {spec.Id} model {size.size} sticks out of its footprint {footprint}.");
+
+            var modelMesh = SaveMesh(everything.ToMesh($"{spec.Id}_model", true, out var modelUsed), $"{dir}/Model.asset");
+            var modelPrefab = SaveModelPrefab(spec.Id, modelMesh, Pick(materials, modelUsed), $"{dir}/{spec.Id}_Model.prefab");
+
+            var config = AssetDatabase.LoadAssetAtPath<SandboxObjectConfig>($"{ObjectAuthoring.CatalogDir}/{spec.Id}.asset");
+            if (config == null)
+            {
+                if (ObjectAuthoring.IdExists(spec.Id))
+                    throw new InvalidOperationException($"{spec.Id}: a prefab or catalog entry exists without its config; remove it and rerun.");
+                config = ObjectAuthoring.Create(new ObjectRequest
+                {
+                    Model = modelPrefab,
+                    Id = spec.Id,
+                    DisplayName = spec.DisplayName,
+                    Category = spec.Category,
+                    Durability = spec.Durability,
+                    SizeInCells = spec.Cells,
+                    MaterialKind = spec.Kind,
+                    FractureStyle = FractureStyle.Prebuilt,
+                    Group = spec.Group,
+                    KeepProportions = true,
+                });
+            }
+
+            // Dent stages: same vertices as the body, pushed in a little more at each stage.
+            var stageMeshes = spec.DentDepth > 0f
+                ? DentBaker.Bake(bodyMesh, spec.Id, spec.StageFractions.Length, spec.DentDepth, spec.DentMinHeight)
+                : Array.Empty<Mesh>();
+
+            var prefab = WriteAssemblyPrefab(spec.Id, footprint, bodyMesh, bodyMaterials, visuals);
+            var set = WriteBodyFractureSet(spec.Id, bodyFragments, bodyPieceMeshes);
+            var assembly = WriteAssemblyConfig(spec, stageMeshes, configParts, partMeshes);
+            UpdateConfig(config, spec.DisplayName, spec.Category, spec.Durability, spec.Cells, spec.Kind, spec.Group, prefab, set, assembly);
+            ObjectAuthoring.EnsureInCatalog(config);
+
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) CatalogIconRenderer.Render(config);
+            else Debug.LogWarning($"BlastLab: no graphics device, icon of {spec.Id} not rebuilt. Run BlastLab ▸ Rebuild Catalog Icons.");
+
+            var pieces = bodyFragments.Count + partPieces;
+            if (pieces > YardBudgets.PieceLimit(spec.Id))
+                Debug.LogWarning($"BlastLab: {spec.Id} has {pieces} pieces, budget {YardBudgets.PieceLimit(spec.Id)}.");
+            return $"- {spec.Id}: {CatalogValidator.CountTriangles(prefab)} triangles, {bodyFragments.Count} body + {partPieces} part pieces " +
+                   $"({model.Parts.Count} parts, {stageMeshes.Length} dent stages), model {size.size}";
+        }
+
+        private static FractureSet.Fragment MakeFragment(string id, Piece piece, Material[] materials, Material overrideMaterial, List<Mesh> meshes)
+        {
+            piece.Finish(out var position, out var rotation);
+            var mesh = piece.Mesh.ToMesh($"{id}_{piece.Name}", true, out var used);
+            meshes.Add(mesh);
+            var pieceMaterials = new Material[used.Length];
+            for (var i = 0; i < used.Length; i++) pieceMaterials[i] = overrideMaterial != null ? overrideMaterial : materials[used[i]];
+            return new FractureSet.Fragment
+            {
+                mesh = mesh,
+                materials = pieceMaterials,
+                localPosition = position,
+                localRotation = rotation,
+                localScale = Vector3.one,
+                colliderCenter = mesh.bounds.center,
+                colliderSize = Vector3.Max(mesh.bounds.size, Vector3.one * 0.02f),
+                volume = Mathf.Max(piece.Volume, 1e-4f),
+            };
+        }
+
+        private static Material[] Pick(Material[] materials, int[] used)
+        {
+            var picked = new Material[used.Length];
+            for (var i = 0; i < used.Length; i++) picked[i] = materials[used[i]];
+            return picked;
+        }
+
+        // Root: one BoxCollider = footprint, PartAssembly. Children: "Body" (dent stages swap its mesh) and one
+        // "Part_<name>" per part (hidden when the part goes). No child colliders. Existing children are reused by name.
+        private static GameObject WriteAssemblyPrefab(string id, Vector3 footprint, Mesh bodyMesh, Material[] bodyMaterials,
+            List<(string Name, Mesh Mesh, Material[] Materials, Vector3 Position)> parts)
+        {
+            var path = $"{ObjectAuthoring.PrefabDir}/{id}.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var names = new List<string> { "Body" };
+                foreach (var part in parts) names.Add("Part_" + part.Name);
+
+                var kept = new Dictionary<string, GameObject>();
+                for (var i = root.transform.childCount - 1; i >= 0; i--)
+                {
+                    var child = root.transform.GetChild(i).gameObject;
+                    if (names.Contains(child.name) && !kept.ContainsKey(child.name) && child.transform.childCount == 0) kept.Add(child.name, child);
+                    else Object.DestroyImmediate(child);
+                }
+
+                root.transform.localScale = Vector3.one;
+                foreach (var collider in root.GetComponents<Collider>())
+                    if (!(collider is BoxCollider)) Object.DestroyImmediate(collider);
+                var boxes = root.GetComponents<BoxCollider>();
+                for (var i = 1; i < boxes.Length; i++) Object.DestroyImmediate(boxes[i]);
+                var box = boxes.Length > 0 ? boxes[0] : root.AddComponent<BoxCollider>();
+                box.size = footprint;
+                box.center = new Vector3(0f, footprint.y * 0.5f, 0f);
+
+                GameObject Child(string name, int index, Vector3 position, Mesh mesh, Material[] materials)
+                {
+                    if (!kept.TryGetValue(name, out var go))
+                    {
+                        go = new GameObject(name);
+                        go.transform.SetParent(root.transform, false);
+                    }
+                    go.transform.SetSiblingIndex(index);
+                    go.transform.localPosition = position;
+                    go.transform.localRotation = Quaternion.identity;
+                    go.transform.localScale = Vector3.one;
+                    go.SetActive(true);
+                    foreach (var collider in go.GetComponents<Collider>()) Object.DestroyImmediate(collider);
+                    var filter = go.GetComponent<MeshFilter>();
+                    if (filter == null) filter = go.AddComponent<MeshFilter>();
+                    var renderer = go.GetComponent<MeshRenderer>();
+                    if (renderer == null) renderer = go.AddComponent<MeshRenderer>();
+                    filter.sharedMesh = mesh;
+                    renderer.sharedMaterials = materials;
+                    return go;
+                }
+
+                var body = Child("Body", 0, Vector3.zero, bodyMesh, bodyMaterials);
+                var renderers = new Renderer[parts.Count];
+                for (var i = 0; i < parts.Count; i++)
+                    renderers[i] = Child("Part_" + parts[i].Name, i + 1, parts[i].Position, parts[i].Mesh, parts[i].Materials).GetComponent<MeshRenderer>();
+
+                var assembly = root.GetComponent<PartAssembly>();
+                if (assembly == null) assembly = root.AddComponent<PartAssembly>();
+                assembly.Bind(renderers, body.GetComponent<MeshFilter>());
+                return PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static FractureSet WriteBodyFractureSet(string id, List<FractureSet.Fragment> fragments, List<Mesh> meshes)
+        {
+            EnsureFolder("Assets/_BlastLab/ScriptableObjects", "Fracture");
+            var path = $"{FractureDir}/{id}_Fracture.asset";
+            var set = AssetDatabase.LoadAssetAtPath<FractureSet>(path);
+            if (set == null)
+            {
+                set = ScriptableObject.CreateInstance<FractureSet>();
+                AssetDatabase.CreateAsset(set, path);
+            }
+            var stored = SyncSubMeshes(set, meshes);
+            var result = fragments.ToArray();
+            for (var i = 0; i < result.Length; i++) result[i].mesh = stored[i];
+            set.SetFragments(result);
+            EditorUtility.SetDirty(set);
+            return set;
+        }
+
+        private static AssemblyConfig WriteAssemblyConfig(AssemblySpec spec, Mesh[] stageMeshes, List<AssemblyConfig.Part> parts, List<Mesh> pieceMeshes)
+        {
+            EnsureFolder("Assets/_BlastLab/ScriptableObjects", "Assembly");
+            var path = $"{AssemblyDir}/{spec.Id}_Assembly.asset";
+            var config = AssetDatabase.LoadAssetAtPath<AssemblyConfig>(path);
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<AssemblyConfig>();
+                AssetDatabase.CreateAsset(config, path);
+            }
+
+            var all = new List<Mesh>(stageMeshes);
+            all.AddRange(pieceMeshes);
+            var stored = SyncSubMeshes(config, all);
+            var stages = new Mesh[stageMeshes.Length];
+            for (var i = 0; i < stages.Length; i++) stages[i] = stored[i];
+            var next = stages.Length;
+            foreach (var part in parts)
+                for (var p = 0; p < part.pieces.Length; p++)
+                    part.pieces[p].mesh = stored[next++];
+
+            config.SetContent(spec.BodyIntegrityScale, (float[])spec.StageFractions.Clone(), stages, parts.ToArray());
+            EditorUtility.SetDirty(config);
+            return config;
+        }
+
+        // Keeps sub-asset meshes stable across reruns: a mesh with the same name is overwritten in place (same file id),
+        // new names are added, leftovers removed. Returns the stored meshes in the order given.
+        private static List<Mesh> SyncSubMeshes(Object asset, List<Mesh> meshes)
+        {
+            var path = AssetDatabase.GetAssetPath(asset);
+            var existing = new Dictionary<string, Mesh>();
+            foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(path))
+            {
+                if (!(sub is Mesh mesh)) continue;
+                if (existing.ContainsKey(mesh.name)) Object.DestroyImmediate(mesh, true);
+                else existing.Add(mesh.name, mesh);
+            }
+
+            var stored = new List<Mesh>(meshes.Count);
+            foreach (var mesh in meshes)
+            {
+                if (existing.TryGetValue(mesh.name, out var target))
+                {
+                    existing.Remove(mesh.name);
+                    EditorUtility.CopySerialized(mesh, target);
+                    Object.DestroyImmediate(mesh);
+                    EditorUtility.SetDirty(target);
+                    stored.Add(target);
+                }
+                else
+                {
+                    AssetDatabase.AddObjectToAsset(mesh, asset);
+                    stored.Add(mesh);
+                }
+            }
+            foreach (var leftover in existing.Values) Object.DestroyImmediate(leftover, true);
+            return stored;
+        }
+
+        // ---------- Sedan (9 x 3 x 4 cells = 4.5 x 1.5 x 2 m) ----------
+
+        // A generic four-door saloon, front at +X, left side at +Z. No brand, badge or real model: plain wedge shapes.
+        // Body = lower shell (side profile, cut into small cells so dents have vertices to move) + cabin; 5 break
+        // pieces. Parts: 4 wheels, 2 front doors, hood, trunk, windshield (4 shards), rear glass (3), side glass 2 × 2.
+        // Pieces: 5 + 8 + 11 = 24, the object budget.
+        private static readonly Vector2[] SedanLower =
+        {
+            new Vector2(-2.18f, 0.30f), new Vector2(2.18f, 0.30f), new Vector2(2.24f, 0.42f), new Vector2(2.22f, 0.62f),
+            new Vector2(2.10f, 0.76f), new Vector2(1.85f, 0.84f), new Vector2(1.05f, 0.90f), new Vector2(-1.45f, 0.92f),
+            new Vector2(-2.05f, 0.88f), new Vector2(-2.22f, 0.74f), new Vector2(-2.25f, 0.50f),
+        };
+
+        private static readonly Vector2[] SedanCabin =
+        {
+            new Vector2(-1.45f, 0.89f), new Vector2(1.02f, 0.88f), new Vector2(0.32f, 1.40f), new Vector2(0f, 1.44f), new Vector2(-0.85f, 1.42f),
+        };
+
+        private const float SedanHalfWidth = 0.9f;
+        private const float SedanCabinHalfWidth = 0.76f;
+        private const float SedanWheelX = 1.4f;
+        private const float SedanWheelZ = 0.8f;
+        private const float SedanWheelRadius = 0.33f;
+
+        private static AssemblyModel BuildSedan()
+        {
+            var random = new System.Random(20261215);
+            var model = new AssemblyModel();
+            float[] lowerX = { -1.85f, -1.4f, -1.05f, -0.7f, -0.35f, 0f, 0.35f, 0.7f, 1.0f, 1.35f, 1.7f, 2.0f };
+            float[] lowerY = { 0.5f, 0.72f };
+            float[] cabinX = { -1.1f, -0.7f, -0.3f, 0.05f, 0.4f, 0.7f };
+            float[] cabinY = { 1.15f };
+            const float lowerDepth = SedanHalfWidth * 2f;
+            const float cabinDepth = SedanCabinHalfWidth * 2f;
+
+            // Body pieces.
+            var front = new Piece("body_front");
+            Sliced(front, SedanLower, lowerX, lowerY, 1.0f, 3f, lowerDepth, Paint);
+            front.Plank(new Vector3(2.19f, 0.40f, 0f), Quaternion.identity, new Vector3(0.12f, 0.16f, 1.84f), Rubber, default);  // bumper
+            front.Plank(new Vector3(2.225f, 0.58f, 0f), Quaternion.identity, new Vector3(0.03f, 0.1f, 0.72f), Rubber, default);  // grille
+            foreach (var z in new[] { -0.6f, 0.6f })
+                front.Plank(new Vector3(2.17f, 0.68f, z), Quaternion.identity, new Vector3(0.05f, 0.08f, 0.34f), Accent, default); // lamps
+            foreach (var side in new[] { -1f, 1f }) WheelArch(front, SedanWheelX, side);
+
+            var middle = new Piece("body_middle");
+            Sliced(middle, SedanLower, lowerX, lowerY, -1.4f, 1.0f, lowerDepth, Paint);
+            foreach (var side in new[] { -1f, 1f })
+            {
+                // Rear doors: a seam and a handle (the front doors are separate parts).
+                middle.Plank(new Vector3(-0.95f, 0.61f, side * (SedanHalfWidth + 0.002f)), Quaternion.identity, new Vector3(0.012f, 0.5f, 0.004f), Rubber, default);
+                middle.Plank(new Vector3(-0.45f, 0.76f, side * (SedanHalfWidth + 0.005f)), Quaternion.identity, new Vector3(0.12f, 0.025f, 0.01f), Rubber, default);
+            }
+
+            var rear = new Piece("body_rear");
+            Sliced(rear, SedanLower, lowerX, lowerY, -3f, -1.4f, lowerDepth, Paint);
+            rear.Plank(new Vector3(-2.19f, 0.42f, 0f), Quaternion.identity, new Vector3(0.12f, 0.16f, 1.84f), Rubber, default);
+            foreach (var z in new[] { -0.6f, 0.6f })
+                rear.Plank(new Vector3(-2.215f, 0.72f, z), Quaternion.identity, new Vector3(0.04f, 0.08f, 0.36f), Accent, default);
+            foreach (var side in new[] { -1f, 1f }) WheelArch(rear, -SedanWheelX, side);
+
+            var cabinFront = new Piece("body_cabin_front");
+            Sliced(cabinFront, SedanCabin, cabinX, cabinY, -0.3f, 3f, cabinDepth, Paint);
+            var cabinRear = new Piece("body_cabin_rear");
+            Sliced(cabinRear, SedanCabin, cabinX, cabinY, -3f, -0.3f, cabinDepth, Paint);
+            model.Body.AddRange(new[] { front, middle, rear, cabinFront, cabinRear });
+
+            // Wheels: tyre, painted wheel disc, dark hub.
+            var axis = Quaternion.Euler(90f, 0f, 0f); // cylinder Y -> Z
+            foreach (var (name, x, z) in new[] { ("wheel_fl", SedanWheelX, SedanWheelZ), ("wheel_fr", SedanWheelX, -SedanWheelZ),
+                         ("wheel_rl", -SedanWheelX, SedanWheelZ), ("wheel_rr", -SedanWheelX, -SedanWheelZ) })
+            {
+                var part = model.Part(name, AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 0);
+                var wheel = new Piece(name);
+                var outward = Mathf.Sign(z);
+                wheel.Cylinder(new Vector3(x, SedanWheelRadius, z), axis, SedanWheelRadius, 0.22f, 20, Rubber, true);
+                wheel.Cylinder(new Vector3(x, SedanWheelRadius, z + outward * 0.115f), axis, 0.21f, 0.02f, 14, Paint, false);
+                wheel.Cylinder(new Vector3(x, SedanWheelRadius, z + outward * 0.13f), axis, 0.06f, 0.016f, 8, Rubber, false);
+                part.Pieces.Add(wheel);
+            }
+
+            // Front doors with handle and mirror; they come off at body stage 2.
+            foreach (var (name, side) in new[] { ("door_left", 1f), ("door_right", -1f) })
+            {
+                var part = model.Part(name, AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 2);
+                var door = new Piece(name);
+                door.Plank(new Vector3(0.52f, 0.61f, side * (SedanHalfWidth + 0.0125f)), Quaternion.identity, new Vector3(0.96f, 0.5f, 0.025f), Paint, default);
+                door.Plank(new Vector3(0.15f, 0.76f, side * (SedanHalfWidth + 0.03f)), Quaternion.identity, new Vector3(0.12f, 0.025f, 0.012f), Rubber, default);
+                door.Plank(new Vector3(0.92f, 0.96f, side * 0.87f), Quaternion.identity, new Vector3(0.1f, 0.08f, 0.2f), Paint, default);
+                part.Pieces.Add(door);
+            }
+
+            // Hood and trunk lids: thin panels on the lower shell's top line.
+            var hood = model.Part("hood", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanHoodScale, 0);
+            var hoodPiece = new Piece("hood");
+            Slab(hoodPiece, OnEdge(SedanLower[5], SedanLower[6], 0.03f), OnEdge(SedanLower[6], SedanLower[5], 0.03f), 1.7f, 0.025f, 0.002f, Paint);
+            hood.Pieces.Add(hoodPiece);
+            var trunk = model.Part("trunk", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanHoodScale, 0);
+            var trunkPiece = new Piece("trunk");
+            Slab(trunkPiece, OnEdge(SedanLower[7], SedanLower[8], 0.03f), OnEdge(SedanLower[8], SedanLower[7], 0.03f), 1.7f, 0.025f, 0.002f, Paint);
+            trunk.Pieces.Add(trunkPiece);
+
+            // Glass: windshield and rear glass on the cabin slopes, side windows on the cabin sides.
+            GlassPane(model.Part("glass_windshield", AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0),
+                "windshield", SedanCabin[1], SedanCabin[2], 0.05f, 0.66f, 4, random);
+            GlassPane(model.Part("glass_rear", AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0),
+                "rear_glass", SedanCabin[4], SedanCabin[0], 0.06f, 0.64f, 3, random);
+            Vector2[] frontWindow = { new Vector2(0.03f, 0.96f), new Vector2(0.842f, 0.96f), new Vector2(0.317f, 1.35f), new Vector2(0.03f, 1.35f) };
+            Vector2[] rearWindow = { new Vector2(-1.30f, 0.96f), new Vector2(-0.09f, 0.96f), new Vector2(-0.09f, 1.35f), new Vector2(-0.86f, 1.35f) };
+            foreach (var (name, side) in new[] { ("glass_side_left", 1f), ("glass_side_right", -1f) })
+            {
+                var part = model.Part(name, AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0);
+                var z = side * (SedanCabinHalfWidth + 0.007f);
+                var frontPane = new Piece(name + "_front");
+                frontPane.Prism(new Vector3(0f, 0f, z), Quaternion.identity, frontWindow, 0.012f, Accent, default);
+                var rearPane = new Piece(name + "_rear");
+                rearPane.Prism(new Vector3(0f, 0f, z), Quaternion.identity, rearWindow, 0.012f, Accent, default);
+                part.Pieces.Add(frontPane);
+                part.Pieces.Add(rearPane);
+            }
+            return model;
+        }
+
+        // Dark wheel well on the body side behind a wheel: a half disc just proud of the panel.
+        private static void WheelArch(Piece piece, float x, float side)
+        {
+            const int steps = 8;
+            const float radius = 0.41f;
+            var profile = new List<Vector2>();
+            for (var i = 0; i <= steps; i++)
+            {
+                var a = i / (float)steps * Mathf.PI;
+                profile.Add(new Vector2(x + Mathf.Cos(a) * radius, SedanWheelRadius + Mathf.Sin(a) * radius));
+            }
+            piece.Prism(new Vector3(0f, 0f, side * (SedanHalfWidth + 0.003f)), Quaternion.identity, profile, 0.006f, Rubber, default);
+        }
+
+        // A side profile cut into grid cells (x and y cuts) within [xMin, xMax], each cell extruded across the width.
+        // Neighbouring cells share their cut points, so the dent baker moves those vertices together.
+        private static void Sliced(Piece piece, IList<Vector2> profile, float[] xCuts, float[] yCuts, float xMin, float xMax, float depth, int submesh)
+        {
+            var xs = new List<float> { xMin };
+            foreach (var x in xCuts) if (x > xMin && x < xMax) xs.Add(x);
+            xs.Add(xMax);
+            var ys = new List<float> { -100f };
+            ys.AddRange(yCuts);
+            ys.Add(100f);
+
+            for (var i = 0; i < xs.Count - 1; i++)
+            for (var j = 0; j < ys.Count - 1; j++)
+            {
+                var cell = Clip(profile, xs[i], xs[i + 1], ys[j], ys[j + 1]);
+                if (cell.Count >= 3 && Mathf.Abs(SignedArea(cell)) > 1e-5f)
+                    piece.Prism(Vector3.zero, Quaternion.identity, cell, depth, submesh, default);
+            }
+        }
+
+        // Point on the segment a→b, <paramref name="inset"/> metres in from a.
+        private static Vector2 OnEdge(Vector2 a, Vector2 b, float inset) => a + (b - a).normalized * inset;
+
+        // A thin panel lying on the profile edge a→b (profiles go counter-clockwise, so the outside is on the right).
+        private static void Slab(Piece piece, Vector2 a, Vector2 b, float width, float thickness, float gap, int submesh)
+        {
+            var dir = (b - a).normalized;
+            var normal = new Vector2(dir.y, -dir.x);
+            var center = (a + b) * 0.5f + normal * (gap + thickness * 0.5f);
+            var rotation = Frame(new Vector3(dir.x, dir.y, 0f), new Vector3(normal.x, normal.y, 0f));
+            piece.Plank(new Vector3(center.x, center.y, 0f), rotation, new Vector3((b - a).magnitude, thickness, width), submesh, default);
+        }
+
+        // A glass pane on the cabin edge a→b, broken into <paramref name="count"/> shards that meet at a point near the middle.
+        private static void GlassPane(PartModel part, string name, Vector2 a, Vector2 b, float inset, float halfWidth, int count, System.Random random)
+        {
+            var dir = (b - a).normalized;
+            var normal = new Vector2(dir.y, -dir.x);
+            var halfLength = (b - a).magnitude * 0.5f - inset;
+            var center2 = (a + b) * 0.5f + normal * 0.012f;
+            var center = new Vector3(center2.x, center2.y, 0f);
+            var rotation = Frame(Vector3.forward, new Vector3(dir.x, dir.y, 0f)); // pane X across the car, Y along the slope
+            var shards = FanShards(halfWidth, halfLength, count, random);
+            for (var k = 0; k < shards.Count; k++)
+            {
+                var piece = new Piece($"{name}_{k}", rotation);
+                piece.Prism(center, rotation, shards[k], 0.012f, Accent, default);
+                part.Pieces.Add(piece);
+            }
+        }
+
+        // Splits a rectangle (±halfWidth, ±halfLength) into convex shards: rays from a point near the centre, about evenly spaced.
+        private static List<List<Vector2>> FanShards(float halfWidth, float halfLength, int count, System.Random random)
+        {
+            var q = new Vector2(Jitter(random, 0.15f * halfWidth), Jitter(random, 0.15f * halfLength));
+            var step = Mathf.PI * 2f / count;
+            var start = (float)random.NextDouble() * Mathf.PI * 2f;
+            var angles = new float[count + 1];
+            for (var k = 0; k < count; k++) angles[k] = start + k * step + Jitter(random, step * 0.15f);
+            angles[count] = angles[0] + Mathf.PI * 2f;
+
+            var corners = new[]
+            {
+                new Vector2(halfWidth, halfLength), new Vector2(-halfWidth, halfLength), new Vector2(-halfWidth, -halfLength), new Vector2(halfWidth, -halfLength),
+            };
+            var shards = new List<List<Vector2>>();
+            for (var k = 0; k < count; k++)
+            {
+                var a0 = angles[k];
+                var span = angles[k + 1] - a0;
+                var shard = new List<Vector2> { q, RayToRect(q, a0, halfWidth, halfLength) };
+                var inside = new List<(float Angle, Vector2 Point)>();
+                foreach (var c in corners)
+                {
+                    var rel = Mathf.Repeat(Mathf.Atan2(c.y - q.y, c.x - q.x) - a0, Mathf.PI * 2f);
+                    if (rel > 1e-4f && rel < span - 1e-4f) inside.Add((rel, c));
+                }
+                inside.Sort((x, y) => x.Angle.CompareTo(y.Angle));
+                foreach (var (_, point) in inside) shard.Add(point);
+                shard.Add(RayToRect(q, angles[k + 1], halfWidth, halfLength));
+                shards.Add(shard);
+            }
+            return shards;
+        }
+
+        private static Vector2 RayToRect(Vector2 origin, float angle, float halfWidth, float halfLength)
+        {
+            var d = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            var t = float.MaxValue;
+            if (Mathf.Abs(d.x) > 1e-6f) t = Mathf.Min(t, ((d.x > 0f ? halfWidth : -halfWidth) - origin.x) / d.x);
+            if (Mathf.Abs(d.y) > 1e-6f) t = Mathf.Min(t, ((d.y > 0f ? halfLength : -halfLength) - origin.y) / d.y);
+            return origin + d * t;
+        }
+
+        // ---------- Bicycle (4 x 2 x 1 cells = 2 x 1 x 0.5 m) ----------
+
+        // A plain diamond-frame bicycle, front at +X. Body = frame in 3 break pieces (front: head tube, fork, down tube;
+        // main: seat and top tubes, saddle, cranks; rear: stays). Parts: 2 wheels, handlebar (comes off at stage 2).
+        private static AssemblyModel BuildBicycle()
+        {
+            var model = new AssemblyModel();
+            const float wheelY = 0.35f;
+            const float wheelX = 0.53f;
+            var rearAxle = new Vector3(-wheelX, wheelY, 0f);
+            var frontAxle = new Vector3(wheelX, wheelY, 0f);
+            var bracket = new Vector3(-0.05f, 0.30f, 0f);
+            var seatTop = new Vector3(-0.17f, 0.80f, 0f);
+            var headTop = new Vector3(0.36f, 0.84f, 0f);
+            var headBottom = new Vector3(0.40f, 0.66f, 0f);
+            var across = Quaternion.Euler(90f, 0f, 0f); // cylinder Y -> Z
+
+            var front = new Piece("frame_front");
+            Tube(front, headBottom, headTop, 0.024f, Paint);
+            Tube(front, bracket, headBottom, 0.02f, Paint);
+            front.Plank(new Vector3(0.405f, 0.645f, 0f), Quaternion.identity, new Vector3(0.045f, 0.03f, 0.12f), Paint, default); // fork crown
+            foreach (var z in new[] { -0.045f, 0.045f })
+                Tube(front, new Vector3(0.41f, 0.64f, z), frontAxle + new Vector3(0f, 0f, z), 0.012f, Paint);
+
+            var main = new Piece("frame_main");
+            Tube(main, bracket, seatTop, 0.018f, Paint);
+            Tube(main, new Vector3(-0.16f, 0.77f, 0f), new Vector3(0.37f, 0.80f, 0f), 0.017f, Paint);
+            Tube(main, seatTop, new Vector3(-0.19f, 0.88f, 0f), 0.012f, Accent);
+            main.Plank(new Vector3(-0.20f, 0.905f, 0f), Quaternion.identity, new Vector3(0.24f, 0.045f, 0.11f), Rubber, default); // saddle
+            main.Cylinder(bracket, across, 0.03f, 0.09f, 8, Paint, true);
+            main.Cylinder(bracket + new Vector3(0f, 0f, 0.06f), across, 0.1f, 0.008f, 16, Accent, false); // chainring
+            foreach (var (z, down) in new[] { (0.075f, 1f), (-0.075f, -1f) })
+            {
+                var pedal = bracket + new Vector3(0.06f * down, -0.15f * down, z);
+                Tube(main, bracket + new Vector3(0f, 0f, z), pedal, 0.01f, Accent);
+                main.Plank(pedal + new Vector3(0f, 0f, 0.04f * Mathf.Sign(z)), Quaternion.identity, new Vector3(0.09f, 0.02f, 0.07f), Rubber, default);
+            }
+
+            var rear = new Piece("frame_rear");
+            foreach (var z in new[] { -0.04f, 0.04f })
+            {
+                Tube(rear, bracket + new Vector3(0f, 0f, z), rearAxle + new Vector3(0f, 0f, z), 0.011f, Paint);
+                Tube(rear, new Vector3(-0.165f, 0.76f, z), rearAxle + new Vector3(0f, 0f, z), 0.01f, Paint);
+            }
+            model.Body.AddRange(new[] { front, main, rear });
+
+            foreach (var (name, center) in new[] { ("wheel_front", frontAxle), ("wheel_rear", rearAxle) })
+            {
+                var part = model.Part(name, AssemblyPartKind.Detachable, MaterialKind.Metal, BicyclePartScale, 0);
+                var wheel = new Piece(name);
+                Ring(wheel, center, 0.3175f, 0.045f, 0.038f, 18, Rubber); // tyre
+                Ring(wheel, center, 0.28f, 0.02f, 0.022f, 18, Accent);    // rim
+                for (var k = 0; k < 6; k++)
+                    wheel.Plank(center, Quaternion.Euler(0f, 0f, k * 30f), new Vector3(0.54f, 0.006f, 0.006f), Accent, default); // spokes
+                wheel.Cylinder(center, across, 0.025f, 0.08f, 8, Accent, true);
+                part.Pieces.Add(wheel);
+            }
+
+            var bar = model.Part("handlebar", AssemblyPartKind.Detachable, MaterialKind.Metal, BicyclePartScale, 2);
+            var handlebar = new Piece("handlebar");
+            Tube(handlebar, headTop, new Vector3(0.34f, 0.94f, 0f), 0.014f, Accent);
+            handlebar.Cylinder(new Vector3(0.33f, 0.95f, 0f), across, 0.012f, 0.46f, 8, Accent, true);
+            foreach (var z in new[] { -0.2f, 0.2f })
+                handlebar.Cylinder(new Vector3(0.33f, 0.95f, z), across, 0.017f, 0.09f, 8, Rubber, true);
+            bar.Pieces.Add(handlebar);
+            return model;
+        }
+
+        // Round tube from a to b.
+        private static void Tube(Piece piece, Vector3 a, Vector3 b, float radius, int submesh) =>
+            piece.Cylinder((a + b) * 0.5f, Quaternion.FromToRotation(Vector3.up, b - a), radius, (b - a).magnitude, 8, submesh, true);
+
+        // A ring of short boxes around the Z axis (tyre, rim).
+        private static void Ring(Piece piece, Vector3 center, float radius, float thickness, float width, int segments, int submesh)
+        {
+            var length = 2f * Mathf.PI * radius / segments * 1.04f;
+            for (var i = 0; i < segments; i++)
+            {
+                var rotation = Quaternion.Euler(0f, 0f, (i + 0.5f) / segments * 360f);
+                piece.Plank(center + rotation * Vector3.right * radius, rotation, new Vector3(thickness, length, width), submesh, default);
+            }
+        }
+
+        // ---------- Geometry helpers ----------
+
+        // Rotation whose X and Y axes are the given directions (Z = X × Y).
+        private static Quaternion Frame(Vector3 xAxis, Vector3 yAxis) => Quaternion.LookRotation(Vector3.Cross(xAxis, yAxis), yAxis);
+
+        // Convex polygon clipped to an axis-aligned box (Sutherland–Hodgman).
+        private static List<Vector2> Clip(IList<Vector2> polygon, float xMin, float xMax, float yMin, float yMax)
+        {
+            var result = new List<Vector2>(polygon);
+            result = ClipHalf(result, p => p.x - xMin);
+            result = ClipHalf(result, p => xMax - p.x);
+            result = ClipHalf(result, p => p.y - yMin);
+            result = ClipHalf(result, p => yMax - p.y);
+            return result;
+        }
+
+        private static List<Vector2> ClipHalf(List<Vector2> polygon, Func<Vector2, float> inside)
+        {
+            var result = new List<Vector2>();
+            for (var i = 0; i < polygon.Count; i++)
+            {
+                var a = polygon[i];
+                var b = polygon[(i + 1) % polygon.Count];
+                var fa = inside(a);
+                var fb = inside(b);
+                if (fa >= 0f) result.Add(a);
+                if ((fa >= 0f) != (fb >= 0f)) result.Add(a + (b - a) * (fa / (fa - fb)));
+            }
+            for (var i = result.Count - 1; i >= 0 && result.Count > 1; i--)
+                if ((result[i] - result[(i + 1) % result.Count]).sqrMagnitude < 1e-10f) result.RemoveAt(i);
+            return result;
+        }
+
+        private static float SignedArea(IList<Vector2> polygon)
+        {
+            var area = 0f;
+            for (var i = 0; i < polygon.Count; i++)
+            {
+                var a = polygon[i];
+                var b = polygon[(i + 1) % polygon.Count];
+                area += a.x * b.y - b.x * a.y;
+            }
+            return area * 0.5f;
+        }
+
         // ---------- Helpers ----------
 
         private static float Jitter(System.Random random, float amount) => ((float)random.NextDouble() * 2f - 1f) * amount;
@@ -537,9 +1306,13 @@ namespace BlastLab.Editor
         {
             public readonly string Name;
             public readonly Quaternion Rotation;
-            public readonly LowPolyMesh Mesh = new LowPolyMesh(2);
+            public readonly LowPolyMesh Mesh = new LowPolyMesh(3);
             public float Volume;
             private readonly Quaternion inverse;
+            private bool finished;
+
+            /// <summary>Pose of the centred mesh (prefab space), valid after <see cref="Finish"/>.</summary>
+            public Vector3 Position { get; private set; }
 
             public Piece(string name) : this(name, Quaternion.identity) { }
 
@@ -568,11 +1341,23 @@ namespace BlastLab.Editor
                 Volume += Mathf.Abs(Area(profile)) * depth;
             }
 
+            public void Cylinder(Vector3 position, Quaternion rotation, float radius, float length, int segments, int submesh, bool smooth)
+            {
+                Mesh.AddCylinder(Local(position, rotation), radius, length, segments, submesh, smooth);
+                Volume += Mathf.PI * radius * radius * length;
+            }
+
+            /// <summary>Centres the mesh on its bounds once; later calls return the same pose.</summary>
             public void Finish(out Vector3 position, out Quaternion rotation)
             {
-                var center = Mesh.Bounds.center;
-                Mesh.Translate(-center);
-                position = Rotation * center;
+                if (!finished)
+                {
+                    var center = Mesh.Bounds.center;
+                    Mesh.Translate(-center);
+                    Position = Rotation * center;
+                    finished = true;
+                }
+                position = Position;
                 rotation = Rotation;
             }
 

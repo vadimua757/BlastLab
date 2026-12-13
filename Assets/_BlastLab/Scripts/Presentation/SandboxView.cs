@@ -158,8 +158,24 @@ namespace BlastLab.Presentation
             {
                 if (!instance.TryGetComponent<Rigidbody>(out _)) instance.AddComponent<Rigidbody>();
                 var block = instance.AddComponent<DestructibleBlock>();
-                block.Initialize(placed.InstanceId, integrityTable.Create(spec.Durability), spec.Size, cellSize,
+                var tierIntegrity = integrityTable.MaxFor(spec.Durability);
+
+                // Multi-part objects: one integrity shared by the block (breaking) and its parts model (body stages).
+                PartAssembly assembly = null;
+                var hasAssembly = config.Assembly != null && instance.TryGetComponent(out assembly)
+                    && assembly.PartCount == config.Assembly.Parts.Count; // mismatch: Validate Catalog reports it, object breaks whole
+                if (!hasAssembly && config.Assembly != null)
+                    UnityEngine.Debug.LogWarning($"BlastLab: '{config.Id}' has an assembly config but its prefab has no matching PartAssembly; it breaks whole. Run Validate Catalog.", instance);
+                var integrity = new BlockIntegrity(hasAssembly ? config.Assembly.BodyIntegrityFor(tierIntegrity) : tierIntegrity);
+
+                block.Initialize(placed.InstanceId, integrity, spec.Size, cellSize,
                     debrisPool, destructionSettings, config.Fracture, materialKinds.Get(config.MaterialKind));
+                if (hasAssembly && assembly.Initialize(config.Assembly, integrity, tierIntegrity, debrisPool, materialKinds,
+                        destructionSettings))
+                {
+                    block.AttachAssembly(assembly);
+                    assembly.PartShattered += OnBlockShattered; // glass: same pooled sparkle and sound as a break
+                }
                 block.Broken += OnBlockBroken;
                 block.Shattered += OnBlockShattered;
                 blocks[placed.InstanceId] = block;
@@ -256,6 +272,7 @@ namespace BlastLab.Presentation
             {
                 block.Broken -= OnBlockBroken;
                 block.Shattered -= OnBlockShattered;
+                if (block.Assembly != null) block.Assembly.PartShattered -= OnBlockShattered;
                 blocks.Remove(instanceId);
             }
             charges.Remove(instanceId);

@@ -10,7 +10,8 @@ namespace BlastLab.Presentation
     /// Makes a placed object breakable. In build mode and at the start of launch it is kinematic (holds still).
     /// When disturbed, it and every block touching it (and so on) are handed to physics, so nothing is left
     /// floating. Strong impacts cost integrity; at zero the block is replaced by debris chunks from the
-    /// <see cref="DebrisPool"/>.
+    /// <see cref="DebrisPool"/>. Multi-part objects (car, bicycle) also have a <see cref="PartAssembly"/>: blasts and
+    /// impacts then dent the body and knock parts off first, and the body breaks last.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class DestructibleBlock : MonoBehaviour
@@ -31,6 +32,7 @@ namespace BlastLab.Presentation
         private FractureSet fracture;
         private MaterialKindSettings.Kind kind;
         private Rigidbody body;
+        private PartAssembly assembly;
         private bool launchActive;
 
         /// <summary>Raised once when the block breaks. Carries the layout instance id (for challenges).</summary>
@@ -43,10 +45,15 @@ namespace BlastLab.Presentation
         public BlockIntegrity Integrity => integrity;
         public bool IsBroken => integrity != null && integrity.IsBroken;
 
-        /// <summary>How many debris pieces this block breaks into.</summary>
-        public int PieceCount => fracture != null && fracture.Fragments.Count > 0
+        /// <summary>How many debris pieces this block breaks into now (its own pieces plus the parts still attached).</summary>
+        public int PieceCount => BodyPieceCount + (assembly != null ? assembly.RemainingPieceCount : 0);
+
+        private int BodyPieceCount => fracture != null && fracture.Fragments.Count > 0
             ? fracture.Fragments.Count
             : Mathf.Min(MaxChunks, size.X * size.Y * size.Z);
+
+        /// <summary>Gradual damage of a multi-part object; null for ordinary blocks.</summary>
+        public PartAssembly Assembly => assembly;
 
         /// <summary>True while physics moves the block (it was hit or lost its support).</summary>
         public bool IsAwake => body != null && !body.isKinematic;
@@ -74,6 +81,15 @@ namespace BlastLab.Presentation
             body.isKinematic = true;
         }
 
+        /// <summary>
+        /// Makes this a multi-part object. <paramref name="partAssembly"/> must already be initialized with this block's
+        /// integrity (see <see cref="PartAssembly.Initialize"/>).
+        /// </summary>
+        public void AttachAssembly(PartAssembly partAssembly)
+        {
+            assembly = partAssembly != null && partAssembly.IsInitialized ? partAssembly : null;
+        }
+
         /// <summary>Launch starts: the block holds still until something disturbs it.</summary>
         public void EnterLaunch()
         {
@@ -85,6 +101,7 @@ namespace BlastLab.Presentation
         {
             launchActive = false;
             integrity.Reset();
+            if (assembly != null) assembly.ResetState();
             if (!body.isKinematic)
             {
                 body.linearVelocity = Vector3.zero;
@@ -118,12 +135,35 @@ namespace BlastLab.Presentation
             while (WakeQueue.Count > 0) WakeQueue.Pop().QueueTouchingBlocks();
         }
 
-        /// <summary>Applies game damage; breaks the block when integrity reaches zero.</summary>
+        /// <summary>
+        /// Applies game damage; breaks the block when integrity reaches zero. A multi-part object takes it on the body
+        /// (dent stages may knock parts off).
+        /// </summary>
         public void ApplyDamage(float amount)
         {
             if (!launchActive) return;
             Wake();
-            if (integrity.ApplyDamage(amount)) Break();
+            var breaks = assembly != null ? assembly.ApplyImpact(amount) : integrity.ApplyDamage(amount);
+            if (breaks) Break();
+        }
+
+        /// <summary>
+        /// Applies one Blast Orb centred at <paramref name="center"/>; <paramref name="closestPoint"/> is the closest point of
+        /// this block's collider to it. Ordinary blocks take the damage at that point; a multi-part object shares it out
+        /// between its parts and body by their own distances.
+        /// </summary>
+        public void ApplyBlast(BlastProfile profile, Vector3 center, Vector3 closestPoint)
+        {
+            if (assembly == null)
+            {
+                BlastResolver.Evaluate(profile, center, closestPoint, out var damage, out _);
+                ApplyDamage(damage);
+                return;
+            }
+
+            if (!launchActive) return;
+            Wake();
+            if (assembly.ApplyBlast(profile, center)) Break();
         }
 
         /// <summary>Breaks the block immediately, whatever its integrity.</summary>
@@ -132,6 +172,7 @@ namespace BlastLab.Presentation
             if (!launchActive || !gameObject.activeSelf) return;
             integrity.ApplyDamage(integrity.Current);
 
+            if (assembly != null) assembly.DetachRemaining(); // parts still attached fly off first
             SpawnDebris();
             QueueTouchingBlocks();       // find the blocks it was holding up or leaning on
             gameObject.SetActive(false);
@@ -147,9 +188,18 @@ namespace BlastLab.Presentation
             if (body.isKinematic && collision.relativeVelocity.sqrMagnitude > settings.WakeSpeed * settings.WakeSpeed)
                 Wake();
 
-            var damage = (collision.impulse.magnitude - settings.ImpactDamageThreshold) * settings.ImpactDamagePerImpulse;
+            var damage = assembly != null
+                ? AssemblyImpactDamage(collision.impulse.magnitude)
+                : (collision.impulse.magnitude - settings.ImpactDamageThreshold) * settings.ImpactDamagePerImpulse;
             if (damage > 0f) ApplyDamage(damage);
         }
+
+        // Multi-part objects are heavy (mass grows with the footprint), so their impact damage comes from the speed change
+        // of the hit, not the raw impulse, and one hit never takes more than a share of the body: a landing after a push
+        // cannot finish a body the blast only dented.
+        private float AssemblyImpactDamage(float impulse) =>
+            ImpactDamage.FromSpeedChange(body.mass > 0f ? impulse / body.mass : 0f, settings.AssemblyImpactSpeedThreshold,
+                settings.AssemblyImpactDamagePerSpeed, settings.AssemblyImpactMaxShare * integrity.Max);
 
         private Vector3 BreakCenter => transform.TransformPoint(new Vector3(0f, size.Y * cellSize * 0.5f, 0f));
 
@@ -195,7 +245,7 @@ namespace BlastLab.Presentation
                 outward = outward.sqrMagnitude > 1e-6f ? outward.normalized : UnityEngine.Random.onUnitSphere;
                 var push = (outward + UnityEngine.Random.insideUnitSphere * 0.3f) * (scatter * 0.5f);
                 debrisPool.SpawnFragment(fragment, transform, velocity + push, angular + UnityEngine.Random.insideUnitSphere * 2f,
-                    kind.physics, kind.density);
+                    kind.physics, kind.density, kind.LifetimeOr(settings.DebrisLifetime), kind.kind != MaterialKind.Glass);
             }
         }
 

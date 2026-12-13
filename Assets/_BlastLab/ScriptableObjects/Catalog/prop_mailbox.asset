@@ -24,3 +24,4 @@ MonoBehaviour:
   materialKind: 2
   fractureStyle: 5
   fracture: {fileID: 11400000, guid: c58d1e3a25ed8cc47a453e347669729e, type: 2}
+  assembly: {fileID: 0}

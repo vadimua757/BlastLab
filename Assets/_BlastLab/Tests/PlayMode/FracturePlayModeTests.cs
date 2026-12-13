@@ -44,9 +44,11 @@ namespace BlastLab.Tests.PlayMode
                 Assert.IsTrue(view.TryGetBlock(placed.InstanceId, out var block), placed.ObjectId.ToString());
                 pool.ReleaseAll();
 
+                // Counted before breaking: multi-part objects (car, bicycle) lose their parts when they break.
+                var pieces = block.PieceCount;
                 block.Break();
-                Assert.GreaterOrEqual(block.PieceCount, 1, $"{placed.ObjectId} has pieces (metal drums stay in one piece).");
-                Assert.AreEqual(block.PieceCount, pool.ActiveCount, $"{placed.ObjectId}: all its pieces come from the pool.");
+                Assert.GreaterOrEqual(pieces, 1, $"{placed.ObjectId} has pieces (metal drums stay in one piece).");
+                Assert.AreEqual(pieces, pool.ActiveCount, $"{placed.ObjectId}: all its pieces come from the pool.");
                 yield return null;
             }
 

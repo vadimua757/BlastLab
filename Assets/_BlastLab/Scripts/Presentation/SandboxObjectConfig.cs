@@ -33,6 +33,8 @@ namespace BlastLab.Presentation
         [SerializeField] private FractureStyle fractureStyle = FractureStyle.Voronoi;
         [Tooltip("Generated pieces. Empty = simple chunks per grid cell.")]
         [SerializeField] private FractureSet fracture;
+        [Tooltip("Multi-part objects only (car, bicycle): parts and dent stages. The prefab root needs a PartAssembly.")]
+        [SerializeField] private AssemblyConfig assembly;
 
         public string Id => id;
         public string DisplayName => displayName;
@@ -46,6 +48,7 @@ namespace BlastLab.Presentation
         public MaterialKind MaterialKind => materialKind;
         public FractureStyle FractureStyle => fractureStyle;
         public FractureSet Fracture => fracture;
+        public AssemblyConfig Assembly => assembly;
 
         /// <summary>Game description for the Domain layer. Throws if the data is invalid.</summary>
         public ObjectSpec ToSpec() =>
