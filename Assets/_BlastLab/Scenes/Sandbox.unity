@@ -10648,6 +10648,51 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 947009388}
   m_Mesh: {fileID: 4300000, guid: 1cc0204e49dcc384eae076b99c57519f, type: 2}
+--- !u!1 &950053369
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 950053371}
+  - component: {fileID: 950053370}
+  m_Layer: 0
+  m_Name: Splinters
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &950053370
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 950053369}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 529fafcd4617ec14b846fd1b15e2ecf2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.SplinterBurstView
+  emitterTemplate: {fileID: 6401124688347444372, guid: edac1d3a78cb7b649b97cead4aac3587, type: 3}
+--- !u!4 &950053371
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 950053369}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &958056850
 GameObject:
   m_ObjectHideFlags: 0
@@ -19984,6 +20029,8 @@ MonoBehaviour:
   blastEffects: {fileID: 1085159326}
   materialKinds: {fileID: 11400000, guid: fe01fe31a9f45214b878d45cf67a398a, type: 2}
   breakEffects: {fileID: 418423441}
+  splinters: {fileID: 950053370}
+  vfxSettings: {fileID: 11400000, guid: 85a2ec7c916664045a8e7e3c8c5ef59a, type: 2}
   cameraRig: {fileID: 330585548}
   saveLoadPanel: {fileID: 183067260}
   performanceOverlay: {fileID: 1642532362}
@@ -22174,3 +22221,4 @@ SceneRoots:
   - {fileID: 1834934065}
   - {fileID: 84753841}
   - {fileID: 882205538}
+  - {fileID: 950053371}

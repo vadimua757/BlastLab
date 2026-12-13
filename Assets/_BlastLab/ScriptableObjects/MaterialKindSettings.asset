@@ -24,6 +24,21 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 683e6d4297ab46343b34d21dee0aaf20, type: 3}
     volume: 0.8
     debrisLifetime: 0
+    splinters:
+      meshes:
+      - {fileID: 4300000, guid: 25b7844857291784b8d1f20853782461, type: 2}
+      - {fileID: 4300000, guid: 9be3a2f5952bdd342806c95a597ebc5f, type: 2}
+      material: {fileID: 2100000, guid: 259f2e3ec7d3b054aa79283fd1b863f0, type: 2}
+      breakBase: 20
+      breakPerCubicMetre: 30
+      breakMax: 120
+      hitMin: 6
+      hitMax: 30
+      size: {x: 0.04, y: 0.1}
+      lifetime: 1.5
+      speed: 3
+      maxLive: 150
+    chipSet: {fileID: 11400000, guid: 849d1ca29fed2314c8620e9f8bef21cf, type: 2}
   - kind: 1
     physics: {fileID: 13400000, guid: 014e497d87a408c4eaf353478668ca6a, type: 2}
     density: 14
@@ -35,6 +50,19 @@ MonoBehaviour:
     - {fileID: 8300000, guid: d29fd7d48b113ae4d8730e88b4df467b, type: 3}
     volume: 0.9
     debrisLifetime: 0
+    splinters:
+      meshes: []
+      material: {fileID: 0}
+      breakBase: 0
+      breakPerCubicMetre: 0
+      breakMax: 0
+      hitMin: 0
+      hitMax: 0
+      size: {x: 0, y: 0}
+      lifetime: 0
+      speed: 0
+      maxLive: 0
+    chipSet: {fileID: 0}
   - kind: 2
     physics: {fileID: 13400000, guid: 721a24f6f50bbb547a5b93d4c68e6beb, type: 2}
     density: 20
@@ -46,6 +74,19 @@ MonoBehaviour:
     - {fileID: 8300000, guid: ebe671697a14e5b4a8e9c846be63c717, type: 3}
     volume: 0.85
     debrisLifetime: 0
+    splinters:
+      meshes: []
+      material: {fileID: 0}
+      breakBase: 0
+      breakPerCubicMetre: 0
+      breakMax: 0
+      hitMin: 0
+      hitMax: 0
+      size: {x: 0, y: 0}
+      lifetime: 0
+      speed: 0
+      maxLive: 0
+    chipSet: {fileID: 0}
   - kind: 3
     physics: {fileID: 13400000, guid: 75a2338fc1d7dbf4ba3c3a674c4c3de1, type: 2}
     density: 1.5
@@ -57,6 +98,19 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 3fa507ec4f881124989d73f7cdc0f215, type: 3}
     volume: 0.6
     debrisLifetime: 0
+    splinters:
+      meshes: []
+      material: {fileID: 0}
+      breakBase: 0
+      breakPerCubicMetre: 0
+      breakMax: 0
+      hitMin: 0
+      hitMax: 0
+      size: {x: 0, y: 0}
+      lifetime: 0
+      speed: 0
+      maxLive: 0
+    chipSet: {fileID: 0}
   - kind: 4
     physics: {fileID: 13400000, guid: 7a1afc549400e034583bd9dc4ba9d862, type: 2}
     density: 10
@@ -68,6 +122,19 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 0bdf5e7cd8aa52d46954e6328a24f95f, type: 3}
     volume: 0.8
     debrisLifetime: 0
+    splinters:
+      meshes: []
+      material: {fileID: 0}
+      breakBase: 0
+      breakPerCubicMetre: 0
+      breakMax: 0
+      hitMin: 0
+      hitMax: 0
+      size: {x: 0, y: 0}
+      lifetime: 0
+      speed: 0
+      maxLive: 0
+    chipSet: {fileID: 0}
   - kind: 5
     physics: {fileID: 13400000, guid: 006cd8f865c9db04885a4b7db43a37fe, type: 2}
     density: 4
@@ -80,3 +147,16 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 33c18373c68d10943b91f9a0b2d863d9, type: 3}
     volume: 0.75
     debrisLifetime: 6
+    splinters:
+      meshes: []
+      material: {fileID: 0}
+      breakBase: 0
+      breakPerCubicMetre: 0
+      breakMax: 0
+      hitMin: 0
+      hitMax: 0
+      size: {x: 0, y: 0}
+      lifetime: 0
+      speed: 0
+      maxLive: 0
+    chipSet: {fileID: 0}

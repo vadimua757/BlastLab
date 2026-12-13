@@ -27,6 +27,7 @@ namespace BlastLab.Presentation
         private SandboxView sandboxView;
         private BlastController blasts;
         private DebrisPool debris;
+        private SplinterBurstView splinters;
         private float nextRefresh;
         private string lastResult = string.Empty;
         private bool running;
@@ -34,12 +35,15 @@ namespace BlastLab.Presentation
         public bool IsRunning => running;
         public FrameReport LastReport { get; private set; }
 
-        public void Initialize(SandboxBuilder sandboxBuilder, SandboxView view, BlastController blastController, DebrisPool debrisPool)
+        /// <param name="splinterView">Optional: its live splinter count is shown too.</param>
+        public void Initialize(SandboxBuilder sandboxBuilder, SandboxView view, BlastController blastController, DebrisPool debrisPool,
+            SplinterBurstView splinterView = null)
         {
             builder = sandboxBuilder;
             sandboxView = view;
             blasts = blastController;
             debris = debrisPool;
+            splinters = splinterView;
 
             if (!UnityEngine.Debug.isDebugBuild)
             {
@@ -92,9 +96,9 @@ namespace BlastLab.Presentation
 
             var report = live.Report();
             var ms = report.AverageFps > 0f ? 1000f / report.AverageFps : 0f;
-            label.text = string.Format(CultureInfo.InvariantCulture, "{0:0} fps  {1:0.0} ms  debris {2}{3}{4}",
-                report.AverageFps, ms, debris != null ? debris.ActiveCount : 0, running ? "\nBenchmark running..." : string.Empty,
-                lastResult.Length > 0 ? "\n" + lastResult : string.Empty);
+            label.text = string.Format(CultureInfo.InvariantCulture, "{0:0} fps  {1:0.0} ms  debris {2}  splinters {3}{4}{5}",
+                report.AverageFps, ms, debris != null ? debris.ActiveCount : 0, splinters != null ? splinters.LiveParticles : 0,
+                running ? "\nBenchmark running..." : string.Empty, lastResult.Length > 0 ? "\n" + lastResult : string.Empty);
         }
 
         private IEnumerator RunBenchmark()

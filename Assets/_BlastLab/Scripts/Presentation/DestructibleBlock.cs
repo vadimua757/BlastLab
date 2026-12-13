@@ -12,6 +12,9 @@ namespace BlastLab.Presentation
     /// floating. Strong impacts cost integrity; at zero the block is replaced by debris chunks from the
     /// <see cref="DebrisPool"/>. Multi-part objects (car, bicycle) also have a <see cref="PartAssembly"/>: blasts and
     /// impacts then dent the body and knock parts off first, and the body breaks last.
+    /// TASK 015: the last hit point picks the side variant of the fracture set, and strong hits that do not break the
+    /// object knock a few small physical chips off it (material kinds with a chip set) within the per-object piece limit
+    /// and the pool reserve, and raise <see cref="Chipped"/> for splinter particles.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class DestructibleBlock : MonoBehaviour
@@ -34,23 +37,61 @@ namespace BlastLab.Presentation
         private Rigidbody body;
         private PartAssembly assembly;
         private bool launchActive;
+        private bool hasChipEffects;
+        // Last damaging hit in object space: point on the surface and the direction chips fly off (TASK 015).
+        private bool hasHit;
+        private Vector3 lastHitLocal;
+        private Vector3 lastHitNormalLocal;
+        // Side the break variant is picked for: blasts, and collisions from the side until a blast hits (landings never).
+        private bool hasVariantHit;
+        private bool variantFromBlast;
+        private Vector3 variantHitLocal;
+        private float lastChipTime = float.NegativeInfinity;
+        private int brokenVariant = -1;
 
         /// <summary>Raised once when the block breaks. Carries the layout instance id (for challenges).</summary>
         public event Action<int> Broken;
 
-        /// <summary>Raised when the block breaks, for dust and sound: centre, size (world units) and material kind.</summary>
+        /// <summary>
+        /// Raised when the block breaks, for dust, sound and splinters: centre, size of its world-axis-aligned box (world
+        /// units, rotation included) and material kind.
+        /// </summary>
         public event Action<Vector3, Vector3, MaterialKind> Shattered;
+
+        /// <summary>
+        /// Raised when a strong hit chips the block without breaking it, for splinters: hit point, outward surface normal
+        /// (world), hit strength 0..1 and material kind. Raised even when no physical chip fits (pool full).
+        /// </summary>
+        public event Action<Vector3, Vector3, float, MaterialKind> Chipped;
 
         public int InstanceId { get; private set; }
         public BlockIntegrity Integrity => integrity;
         public bool IsBroken => integrity != null && integrity.IsBroken;
 
-        /// <summary>How many debris pieces this block breaks into now (its own pieces plus the parts still attached).</summary>
+        /// <summary>
+        /// How many debris pieces this block breaks into now (the pieces of the side variant for the last hit, or of the
+        /// variant it broke with, plus the parts still attached). Physical chips are not included: see <see cref="ChipsSpawned"/>.
+        /// </summary>
         public int PieceCount => BodyPieceCount + (assembly != null ? assembly.RemainingPieceCount : 0);
 
-        private int BodyPieceCount => fracture != null && fracture.Fragments.Count > 0
-            ? fracture.Fragments.Count
-            : Mathf.Min(MaxChunks, size.X * size.Y * size.Z);
+        /// <summary>Physical chips this block made since its last reset (strong hits and its break).</summary>
+        public int ChipsSpawned { get; private set; }
+
+        /// <summary>Variant of the fracture set used now: the one it broke with, or the one the last hit points at.</summary>
+        public int CurrentVariant => IsBroken && brokenVariant >= 0 ? brokenVariant : PickVariant();
+
+        private bool HasFragments => fracture != null && fracture.Fragments.Count > 0;
+
+        private int BodyPieceCount => HasFragments ? fracture.CountOf(CurrentVariant) : CellChunkCount;
+
+        private int CellChunkCount => Mathf.Min(MaxChunks, size.X * size.Y * size.Z);
+
+        // Pieces the break needs (before it: the largest variant; after it: the one used), detached parts included.
+        private int ReservedBreakPieces =>
+            (HasFragments ? (IsBroken ? BodyPieceCount : fracture.MaxPiecesPerBreak) : CellChunkCount)
+            + (assembly != null && assembly.Config != null ? assembly.Config.PieceCount : 0);
+
+        private Vector3 LocalCenter => new Vector3(0f, size.Y * cellSize * 0.5f, 0f);
 
         /// <summary>Gradual damage of a multi-part object; null for ordinary blocks.</summary>
         public PartAssembly Assembly => assembly;
@@ -72,6 +113,7 @@ namespace BlastLab.Presentation
             settings = destructionSettings;
             fracture = fractureSet;
             kind = kindSettings;
+            hasChipEffects = kind.HasChips || kind.splinters.IsEnabled;
 
             var visual = GetComponentInChildren<Renderer>();
             debrisMaterial = visual != null ? visual.sharedMaterial : null;
@@ -100,6 +142,12 @@ namespace BlastLab.Presentation
         public void ResetState()
         {
             launchActive = false;
+            hasHit = false;
+            hasVariantHit = false;
+            variantFromBlast = false;
+            brokenVariant = -1;
+            ChipsSpawned = 0;
+            lastChipTime = float.NegativeInfinity;
             integrity.Reset();
             if (assembly != null) assembly.ResetState();
             if (!body.isKinematic)
@@ -145,6 +193,7 @@ namespace BlastLab.Presentation
             Wake();
             var breaks = assembly != null ? assembly.ApplyImpact(amount) : integrity.ApplyDamage(amount);
             if (breaks) Break();
+            else TryChip(amount);
         }
 
         /// <summary>
@@ -154,16 +203,23 @@ namespace BlastLab.Presentation
         /// </summary>
         public void ApplyBlast(BlastProfile profile, Vector3 center, Vector3 closestPoint)
         {
+            if (!launchActive) return;
+            BlastResolver.Evaluate(profile, center, closestPoint, out var damage, out _);
+            if (damage > 0f)
+            {
+                RecordHit(closestPoint, center - closestPoint);
+                RecordVariantHit(closestPoint, true);
+            }
+
             if (assembly == null)
             {
-                BlastResolver.Evaluate(profile, center, closestPoint, out var damage, out _);
                 ApplyDamage(damage);
                 return;
             }
 
-            if (!launchActive) return;
             Wake();
             if (assembly.ApplyBlast(profile, center)) Break();
+            else TryChip(damage);
         }
 
         /// <summary>Breaks the block immediately, whatever its integrity.</summary>
@@ -171,14 +227,16 @@ namespace BlastLab.Presentation
         {
             if (!launchActive || !gameObject.activeSelf) return;
             integrity.ApplyDamage(integrity.Current);
+            brokenVariant = HasFragments ? PickVariant() : 0;
 
             if (assembly != null) assembly.DetachRemaining(); // parts still attached fly off first
             SpawnDebris();
+            SpawnChips(RandomChipCount());   // after the break pieces: chips only take what is left
             QueueTouchingBlocks();       // find the blocks it was holding up or leaning on
             gameObject.SetActive(false);
             ProcessWakeQueue();
             Broken?.Invoke(InstanceId);
-            Shattered?.Invoke(BreakCenter, new Vector3(size.X, size.Y, size.Z) * cellSize, kind.kind);
+            Shattered?.Invoke(BreakCenter, WorldBoxSize(), kind.kind);
         }
 
         private void OnCollisionEnter(Collision collision)
@@ -191,7 +249,123 @@ namespace BlastLab.Presentation
             var damage = assembly != null
                 ? AssemblyImpactDamage(collision.impulse.magnitude)
                 : (collision.impulse.magnitude - settings.ImpactDamageThreshold) * settings.ImpactDamagePerImpulse;
-            if (damage > 0f) ApplyDamage(damage);
+            if (!(damage > 0f)) return;
+            if (collision.contactCount > 0)
+            {
+                // The contact normal points into this block, so its negative points into the other collider (down into
+                // the ground on a landing). Chips fly away from the block's centre instead, sideways and up.
+                var point = collision.GetContact(0).point;
+                RecordHit(point, OutwardFromCenter(point));
+                if (IsSideContact(collision.GetContact(0).normal)) RecordVariantHit(point, false);
+            }
+            ApplyDamage(damage);
+        }
+
+        // Horizontal direction from the block's centre to the point plus some lift; straight up when right above/below.
+        private Vector3 OutwardFromCenter(Vector3 worldPoint)
+        {
+            var offset = worldPoint - BreakCenter;
+            offset.y = 0f;
+            var length = offset.magnitude;
+            var outward = length > 1e-4f ? offset / length : Vector3.zero;
+            return (outward + Vector3.up * 0.6f).normalized;
+        }
+
+        // A hit from the side (not a landing on the ground or something landing on top).
+        private static bool IsSideContact(Vector3 normal) => normal.y * normal.y < 0.25f * normal.sqrMagnitude;
+
+        // Remembers where the last damaging hit landed (object space) and which way chips fly; the direction is kept in
+        // the upper hemisphere so chips never start inside the ground.
+        private void RecordHit(Vector3 worldPoint, Vector3 worldOutward)
+        {
+            hasHit = true;
+            if (worldOutward.y < 0f) worldOutward.y = -worldOutward.y;
+            lastHitLocal = transform.InverseTransformPoint(worldPoint);
+            lastHitNormalLocal = worldOutward.sqrMagnitude > 1e-8f
+                ? transform.InverseTransformDirection(worldOutward).normalized
+                : transform.InverseTransformDirection(Vector3.up);
+        }
+
+        // The break variant follows blasts; a side collision counts only until the first blast hit.
+        private void RecordVariantHit(Vector3 worldPoint, bool fromBlast)
+        {
+            if (!fromBlast && variantFromBlast) return;
+            hasVariantHit = true;
+            variantFromBlast |= fromBlast;
+            variantHitLocal = transform.InverseTransformPoint(worldPoint);
+        }
+
+        private int PickVariant() =>
+            HasFragments ? fracture.PickVariant(hasVariantHit ? variantHitLocal - LocalCenter : Vector3.zero) : 0;
+
+        // Size of the block's world-axis-aligned box: yaw (or any rotation) swaps and mixes the axes.
+        private Vector3 WorldBoxSize()
+        {
+            var r = transform.rotation;
+            var sx = size.X * cellSize;
+            var sy = size.Y * cellSize;
+            var sz = size.Z * cellSize;
+            return Abs(r * Vector3.right) * sx + Abs(r * Vector3.up) * sy + Abs(r * Vector3.forward) * sz;
+        }
+
+        private static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+        // A strong hit that did not break the block: a few physical chips (within budget) and the Chipped event.
+        private void TryChip(float damage)
+        {
+            if (!hasChipEffects || !(damage >= settings.ChipHitDamage) || !gameObject.activeSelf) return;
+            var now = Time.time;
+            if (now - lastChipTime < settings.ChipHitCooldown) return;
+            lastChipTime = now;
+
+            SpawnChips(RandomChipCount());
+            HitPose(out var point, out var normal);
+            Chipped?.Invoke(point, normal, SplinterCount.Strength01(damage, settings.ChipHitDamage), kind.kind);
+        }
+
+        private int RandomChipCount() => UnityEngine.Random.Range(settings.ChipsPerHitMin, settings.ChipsPerHitMax + 1);
+
+        // World point and chip direction of the last hit (never downward: the block may have turned since); the top of the
+        // block when it was never hit.
+        private void HitPose(out Vector3 point, out Vector3 normal)
+        {
+            if (hasHit)
+            {
+                point = transform.TransformPoint(lastHitLocal);
+                normal = transform.TransformDirection(lastHitNormalLocal);
+                if (normal.y < 0f) normal.y = -normal.y;
+                return;
+            }
+            point = transform.TransformPoint(new Vector3(0f, size.Y * cellSize, 0f));
+            normal = Vector3.up;
+        }
+
+        // Small chips from the material's chip set at the hit point, only as many as the piece limit, the pool reserve
+        // and the per-frame cap allow (0 when the pool is nearly full: then only particles show).
+        private void SpawnChips(int requested)
+        {
+            if (!kind.HasChips || debrisPool == null || requested <= 0) return;
+            var allowed = ChipBudget.Allowed(requested, settings.MaxPiecesPerObject, ReservedBreakPieces, ChipsSpawned,
+                debrisPool.FreeCount, settings.ChipPoolReserve, settings.MaxChipsPerFrame - debrisPool.ChipsThisFrame);
+            if (allowed == 0) return;
+
+            HitPose(out var point, out var normal);
+            var chips = kind.chipSet.Fragments;
+            var velocity = body.isKinematic ? Vector3.zero : body.linearVelocity;
+            var speed = settings.ChipMaxSpeed * 0.5f;
+            for (var i = 0; i < allowed; i++)
+            {
+                var chip = chips[UnityEngine.Random.Range(0, chips.Count)];
+                // Outside the block and the thing it hit: along the outward direction and a little up, never lower.
+                var jitter = UnityEngine.Random.insideUnitSphere * 0.04f;
+                jitter.y = Mathf.Abs(jitter.y);
+                var position = point + normal * 0.08f + Vector3.up * 0.05f + jitter;
+                var push = (normal + UnityEngine.Random.insideUnitSphere * 0.6f) * speed;
+                if (push.y < 0f) push.y = -push.y;
+                if (debrisPool.TrySpawnChip(chip, position, UnityEngine.Random.rotation, debrisMaterial, velocity + push,
+                        kind.physics, kind.density, settings.ChipLifetime))
+                    ChipsSpawned++;
+            }
         }
 
         // Multi-part objects are heavy (mass grows with the footprint), so their impact damage comes from the speed change
@@ -206,7 +380,7 @@ namespace BlastLab.Presentation
         private void SpawnDebris()
         {
             if (debrisPool == null) return;
-            if (fracture != null && fracture.Fragments.Count > 0)
+            if (HasFragments)
             {
                 SpawnFragments();
                 return;
@@ -232,14 +406,18 @@ namespace BlastLab.Presentation
         private void SpawnFragments()
         {
             var fragments = fracture.Fragments;
+            var variant = brokenVariant >= 0 ? brokenVariant : 0;
+            var count = fracture.CountOf(variant);
             var velocity = body.isKinematic ? Vector3.zero : body.linearVelocity;
             var angular = body.isKinematic ? Vector3.zero : body.angularVelocity;
             var center = BreakCenter;
             var scatter = settings.DebrisScatter;
 
-            for (var i = 0; i < fragments.Count; i++)
+            for (var i = 0; i < count; i++)
             {
-                var fragment = fragments[i];
+                var index = fracture.FragmentIndex(variant, i);
+                if ((uint)index >= (uint)fragments.Count) continue; // Validate Catalog reports bad indices
+                var fragment = fragments[index];
                 var position = transform.TransformPoint(fragment.localPosition);
                 var outward = position - center;
                 outward = outward.sqrMagnitude > 1e-6f ? outward.normalized : UnityEngine.Random.onUnitSphere;

@@ -27,6 +27,10 @@ namespace BlastLab.Core
         [SerializeField] private BlastEffectsView blastEffects;
         [SerializeField] private MaterialKindSettings materialKinds;
         [SerializeField] private BreakEffectsView breakEffects;
+        [Tooltip("Splinter particles of breaks and strong hits (TASK 015). Optional: empty = no splinters.")]
+        [SerializeField] private SplinterBurstView splinters;
+        [Tooltip("Splinter budgets for the splinter view.")]
+        [SerializeField] private VfxSettings vfxSettings;
         [SerializeField] private CameraRigController cameraRig;
         [SerializeField] private SaveLoadPanelView saveLoadPanel;
         [SerializeField] private PerformanceOverlayView performanceOverlay;
@@ -103,6 +107,11 @@ namespace BlastLab.Core
             launchTap.Initialize(Builder, blastController);
             blastEffects.Initialize(blastController, Builder);
             breakEffects.Initialize(sandboxView, Builder);
+            if (splinters != null)
+            {
+                if (vfxSettings != null) splinters.Initialize(sandboxView, Builder, materialKinds, vfxSettings);
+                else Debug.LogWarning("SandboxBootstrapper: VFX settings are not assigned; no splinters.", this);
+            }
 
             // Settings are changed only in the main menu, so reading them on scene load is enough.
             var preferencesRepository = new JsonPreferencesRepository(SavePaths.PreferencesFile, PreferencesApplier.PlatformDefaults());
@@ -112,7 +121,7 @@ namespace BlastLab.Core
 
             Saves = new LayoutSaveService(Builder, new JsonLayoutRepository(SavePaths.LayoutFolder, SavePaths.LayoutSlots));
             saveLoadPanel.Initialize(Saves, Builder);
-            performanceOverlay.Initialize(Builder, sandboxView, blastController, debrisPool); // hides itself in release builds
+            performanceOverlay.Initialize(Builder, sandboxView, blastController, debrisPool, splinters); // hides itself in release builds
 
             // Free sandbox until the shell calls EnterChallenge.
             if (challengeHud != null) challengeHud.gameObject.SetActive(false);

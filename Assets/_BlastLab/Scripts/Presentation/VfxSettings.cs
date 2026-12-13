@@ -20,6 +20,14 @@ namespace BlastLab.Presentation
         [Tooltip("Break sounds started per frame, so a big collapse does not stack dozens of identical sounds.")]
         [SerializeField, Range(1, 8)] private int maxBreakSoundsPerFrame = 2;
 
+        [Header("Splinters (TASK 015)")]
+        [Tooltip("Splinter particles alive at once across all kinds.")]
+        [SerializeField, Min(0)] private int maxSplinterParticles = 400;
+        [Tooltip("Most splinters one break or hit shows.")]
+        [SerializeField, Min(0)] private int maxSplinterPerBurst = 150;
+        [Tooltip("Most splinters started per frame across the scene.")]
+        [SerializeField, Min(0)] private int maxSplinterPerFrame = 250;
+
         [Header("Look")]
         [Tooltip("Effect scale per game unit of blast reach (prefab is authored for reach 3).")]
         [SerializeField, Min(0.05f)] private float scalePerReach = 1f / 3f;
@@ -40,6 +48,9 @@ namespace BlastLab.Presentation
         public float EffectLifetime => effectLifetime;
         public int MaxBreakEffects => maxBreakEffects;
         public int MaxBreakSoundsPerFrame => maxBreakSoundsPerFrame;
+        public int MaxSplinterParticles => maxSplinterParticles;
+        public int MaxSplinterPerBurst => maxSplinterPerBurst;
+        public int MaxSplinterPerFrame => maxSplinterPerFrame;
         public float ScalePerReach => scalePerReach;
         public float FlashLightIntensity => flashLightIntensity;
         public float FlashLightRangeFactor => flashLightRangeFactor;

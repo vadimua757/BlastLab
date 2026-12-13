@@ -114,7 +114,7 @@ namespace BlastLab.Tests
 
             Assert.IsNotNull(config.Fracture, $"{id}: no Prebuilt fracture set.");
             Assert.Greater(config.Fracture.Fragments.Count, 1, $"{id}: should break into its parts.");
-            Assert.LessOrEqual(config.Fracture.Fragments.Count, YardBudgets.PieceLimit(id));
+            Assert.LessOrEqual(config.Fracture.MaxPiecesPerBreak, YardBudgets.PieceLimit(id), $"{id}: largest break over the piece limit.");
             Assert.IsTrue(YardBudgets.TryGetTriangleBudget(id, out var budget), $"{id}: no triangle budget.");
             Assert.LessOrEqual(CatalogValidator.CountTriangles(config.Prefab), budget);
         }

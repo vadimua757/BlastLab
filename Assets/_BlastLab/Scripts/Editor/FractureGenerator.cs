@@ -12,7 +12,9 @@ namespace BlastLab.Editor
     /// Builds the pre-made break pieces of every catalog object (BlastLab ▸ Generate Fracture Sets).
     /// Run it again after changing an object's prefab. The style comes from each SandboxObjectConfig:
     /// Voronoi (box parts named "Box_*" split into chunks; wood along the grain), Parts (the prefab's own parts,
-    /// grouped by name: Stringer, Deck/Bottom per Pallet, Bag, Door group, Body group, Visual = imported model),
+    /// grouped by name: Bag, Door group, Body group, Visual = imported model; pallets: stringers and bottom boards of each
+    /// "Pallet" as one frame piece, deck boards one by one, merged with <see cref="PlankGrouper"/> (lower pallets first)
+    /// until the object fits the piece limit minus the chip reserve),
     /// Planks (board box), Staves (wooden barrel), Panels (cardboard). Prebuilt objects are skipped: their pieces are
     /// made together with the model by BlastLab ▸ Build Yard Props.
     /// </summary>
@@ -24,6 +26,11 @@ namespace BlastLab.Editor
 
         private static readonly HashSet<string> DoorParts = new HashSet<string>
             { "Door", "Dial", "HandleBar", "HandleTop", "HandleBottom", "HingeTop", "HingeBottom" };
+
+        private static readonly HashSet<string> PalletBoards = new HashSet<string> { "Deck", "Bottom", "Stringer" };
+
+        // Most gap between two pallet boards that may become one piece (deck boards lie about 0.1 m apart).
+        private const float PalletBoardGap = 0.25f;
 
         [MenuItem("BlastLab/Generate Fracture Sets")]
         public static void GenerateAll()
@@ -113,12 +120,12 @@ namespace BlastLab.Editor
         }
 
         // Wood: splinters along the longest side (the grain). Distances along the grain count 4x less, one seed per
-        // ~1.4 m of length, two across where the part is thick enough.
+        // ~1 m of length, two across where the part is thick enough (TASK 015: was 1.4 m, the beam now breaks into 12).
         private static List<Vector3> GrainSeeds(Vector3 center, Vector3 size, int seed, out Vector3 stretch)
         {
             const float grain = 4f;
             int Across(float s) => s >= 0.3f ? 2 : 1;
-            int Along(float s) => Mathf.Max(1, Mathf.RoundToInt(s / 1.4f));
+            int Along(float s) => Mathf.Max(1, Mathf.RoundToInt(s / 1.0f));
 
             var longest = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
             Vector3Int grid;
@@ -206,9 +213,15 @@ namespace BlastLab.Editor
             var groups = new Dictionary<string, List<MeshRenderer>>();
             var order = new List<string>();
             var counter = 0;
+            var boards = new List<MeshRenderer>();
 
             foreach (var renderer in prefab.GetComponentsInChildren<MeshRenderer>())
             {
+                if (IsPalletBoard(renderer.transform))
+                {
+                    boards.Add(renderer);
+                    continue;
+                }
                 var key = GroupKey(renderer.transform, ref counter);
                 if (!groups.TryGetValue(key, out var list))
                 {
@@ -221,24 +234,97 @@ namespace BlastLab.Editor
 
             foreach (var key in order)
             {
-                var group = groups[key];
-                if (group.Count == 1)
+                AddGroup(root, groups[key], $"{prefab.name}_{key}", fragments, meshes);
+            }
+
+            if (boards.Count > 0) AddPalletBoards(prefab, boards, fragments, meshes);
+        }
+
+        // One piece per part of the group: a single part keeps its own mesh, several are combined.
+        private static void AddGroup(Transform root, List<MeshRenderer> group, string name, List<FractureSet.Fragment> fragments,
+            List<Mesh> meshes)
+        {
+            if (group.Count == 1)
+            {
+                // A single part: reuse its mesh with its own pose instead of storing a copy.
+                var part = group[0];
+                var partMesh = part.GetComponent<MeshFilter>().sharedMesh;
+                var position = root.InverseTransformPoint(part.transform.position);
+                var rotation = Quaternion.Inverse(root.rotation) * part.transform.rotation;
+                var scale = part.transform.lossyScale;
+                var size = Vector3.Scale(partMesh.bounds.size, scale);
+                fragments.Add(Fragment(partMesh, part.sharedMaterials, position, rotation, scale, size.x * size.y * size.z * 0.6f));
+                return;
+            }
+
+            var mesh = CombineGroup(root, group, name, out var materials, out var center, out var volume);
+            meshes.Add(mesh);
+            fragments.Add(Fragment(mesh, materials, center, Quaternion.identity, Vector3.one, volume));
+        }
+
+        // Pallets: the hidden underside of each pallet (its stringers and bottom boards, nailed together) is one "frame"
+        // piece, so the budget goes to the deck boards people see. Deck boards are merged side by side (narrowest first,
+        // lower pallets first, see PlankGrouper) until the whole object has at most the piece limit minus the chip reserve;
+        // with the default 24 - 2 the top deck stays as single boards.
+        private static void AddPalletBoards(GameObject prefab, List<MeshRenderer> boards, List<FractureSet.Fragment> fragments,
+            List<Mesh> meshes)
+        {
+            var root = prefab.transform;
+            var palletBottom = new Dictionary<Transform, float>();
+            var frames = new Dictionary<Transform, List<MeshRenderer>>();
+            var frameOrder = new List<Transform>();
+            var deck = new List<MeshRenderer>();
+            var bounds = new List<Bounds>();
+            foreach (var board in boards)
+            {
+                var b = RootBounds(root, board);
+                var pallet = board.transform.parent;
+                palletBottom[pallet] = palletBottom.TryGetValue(pallet, out var y) ? Mathf.Min(y, b.min.y) : b.min.y;
+                if (board.name == "Deck")
                 {
-                    // A single part: reuse its mesh with its own pose instead of storing a copy.
-                    var part = group[0];
-                    var partMesh = part.GetComponent<MeshFilter>().sharedMesh;
-                    var position = root.InverseTransformPoint(part.transform.position);
-                    var rotation = Quaternion.Inverse(root.rotation) * part.transform.rotation;
-                    var scale = part.transform.lossyScale;
-                    var size = Vector3.Scale(partMesh.bounds.size, scale);
-                    fragments.Add(Fragment(partMesh, part.sharedMaterials, position, rotation, scale, size.x * size.y * size.z * 0.6f));
+                    deck.Add(board);
+                    bounds.Add(b);
                     continue;
                 }
-
-                var mesh = CombineGroup(root, group, $"{prefab.name}_{key}", out var materials, out var center, out var volume);
-                meshes.Add(mesh);
-                fragments.Add(Fragment(mesh, materials, center, Quaternion.identity, Vector3.one, volume));
+                if (!frames.TryGetValue(pallet, out var frame))
+                {
+                    frame = new List<MeshRenderer>();
+                    frames.Add(pallet, frame);
+                    frameOrder.Add(pallet);
+                }
+                frame.Add(board);
             }
+            var priority = new List<float>(deck.Count);
+            foreach (var board in deck) priority.Add(palletBottom[board.transform.parent]);
+
+            var target = Mathf.Max(1, YardBudgets.BreakPieceTarget(YardBudgets.LoadDestructionSettings()) - fragments.Count - frameOrder.Count);
+            var groups = PlankGrouper.Group(bounds, target, priority, PalletBoardGap);
+            for (var g = 0; g < groups.Length; g++)
+            {
+                var members = new List<MeshRenderer>(groups[g].Length);
+                foreach (var index in groups[g]) members.Add(deck[index]);
+                AddGroup(root, members, $"{prefab.name}_boards_{g}", fragments, meshes);
+            }
+            for (var f = 0; f < frameOrder.Count; f++)
+                AddGroup(root, frames[frameOrder[f]], $"{prefab.name}_frame_{f}", fragments, meshes);
+        }
+
+        private static bool IsPalletBoard(Transform part) =>
+            PalletBoards.Contains(part.name) && part.parent != null && part.parent.name == "Pallet";
+
+        // Bounds of one renderer's mesh in the prefab's space.
+        private static Bounds RootBounds(Transform root, MeshRenderer renderer)
+        {
+            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            var toRoot = root.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+            var b = mesh.bounds;
+            var result = new Bounds(toRoot.MultiplyPoint(b.center), Vector3.zero);
+            for (var c = 0; c < 8; c++)
+            {
+                var corner = b.center + Vector3.Scale(b.extents, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1));
+                result.Encapsulate(toRoot.MultiplyPoint(corner));
+            }
+            return result;
         }
 
         private static string GroupKey(Transform part, ref int counter)
@@ -247,8 +333,6 @@ namespace BlastLab.Editor
                 if (t.name == "Visual") return "visual";
             if (DoorParts.Contains(part.name)) return "door";
             if (part.name == "Body" || part.name == "Plinth") return "body";
-            if ((part.name == "Deck" || part.name == "Bottom") && part.parent != null && part.parent.name == "Pallet")
-                return $"boards_{part.parent.GetSiblingIndex()}";
             return $"part_{counter++}";
         }
 

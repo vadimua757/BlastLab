@@ -48,7 +48,7 @@ namespace BlastLab.Tests.PlayMode
                 var pieces = block.PieceCount;
                 block.Break();
                 Assert.GreaterOrEqual(pieces, 1, $"{placed.ObjectId} has pieces (metal drums stay in one piece).");
-                Assert.AreEqual(pieces, pool.ActiveCount, $"{placed.ObjectId}: all its pieces come from the pool.");
+                Assert.AreEqual(pieces + block.ChipsSpawned, pool.ActiveCount, $"{placed.ObjectId}: all its pieces (and chips) come from the pool.");
                 yield return null;
             }
 

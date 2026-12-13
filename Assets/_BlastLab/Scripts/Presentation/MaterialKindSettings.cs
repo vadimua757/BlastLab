@@ -27,6 +27,13 @@ namespace BlastLab.Presentation
             [Range(0f, 1f)] public float volume;
             [Tooltip("Seconds a piece of this material lies before it shrinks away. 0 = DestructionSettings debris lifetime.")]
             [Min(0f)] public float debrisLifetime;
+            [Tooltip("Splinter particles when this kind breaks or takes a strong hit (TASK 015). No meshes = none.")]
+            public SplinterLook splinters;
+            [Tooltip("Small physical chips knocked off by strong hits (TASK 015). Empty = none. Chips use the object's own material.")]
+            public FractureSet chipSet;
+
+            /// <summary>True when strong hits knock physical chips off this kind.</summary>
+            public bool HasChips => chipSet != null && chipSet.Fragments.Count > 0;
 
             /// <summary>This material's debris lifetime, or <paramref name="defaultLifetime"/> when it has none (0).</summary>
             public float LifetimeOr(float defaultLifetime) => debrisLifetime > 0f ? debrisLifetime : defaultLifetime;

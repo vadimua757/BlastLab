@@ -206,7 +206,7 @@ namespace BlastLab.Tests.PlayMode
             Assert.AreEqual(1, broken, "Broken once");
             Assert.IsFalse(block.gameObject.activeSelf);
             Assert.IsFalse(window.gameObject.activeSelf);
-            Assert.AreEqual(expected, pool.ActiveCount, "every remaining piece came from the pool");
+            Assert.AreEqual(expected + block.ChipsSpawned, pool.ActiveCount, "every remaining piece (and chip) came from the pool");
             Assert.AreEqual(0, glassEffects, "no separate glass effect when the whole object breaks");
             Assert.AreEqual(capacity, pool.Capacity);
             Assert.AreEqual(poolChildren, pool.transform.childCount, "no new objects");
@@ -238,7 +238,7 @@ namespace BlastLab.Tests.PlayMode
             Assert.AreEqual(1, broken);
             Assert.IsTrue(block.IsBroken);
             Assert.IsFalse(block.gameObject.activeSelf);
-            Assert.AreEqual(expected, pool.ActiveCount, "parts + body pieces, all from the pool");
+            Assert.AreEqual(expected + block.ChipsSpawned, pool.ActiveCount, "parts + body pieces (+ chips), all from the pool");
             Assert.AreEqual(0, glassEffects);
         }
 

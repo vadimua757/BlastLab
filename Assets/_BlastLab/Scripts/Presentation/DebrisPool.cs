@@ -29,12 +29,29 @@ namespace BlastLab.Presentation
         private bool[] shadowsOff;
         private Vector3[] scales;
         private int next;
+        // One-material array reused for simple chunks and chips, so a slot never keeps a previous piece's second material.
+        private readonly Material[] singleMaterial = new Material[1];
+        private int chipFrame = -1;
+        private int chipsThisFrame;
 
         /// <summary>Number of pieces created. Fixed after <see cref="Initialize"/>.</summary>
         public int Capacity => objects?.Length ?? 0;
 
         /// <summary>Pieces currently visible.</summary>
         public int ActiveCount { get; private set; }
+
+        /// <summary>Pieces not in use.</summary>
+        public int FreeCount => Capacity - ActiveCount;
+
+        /// <summary>Physical chips started in the current frame (TASK 015).</summary>
+        public int ChipsThisFrame
+        {
+            get
+            {
+                SyncChipFrame();
+                return chipsThisFrame;
+            }
+        }
 
         public void Initialize(DestructionSettings destructionSettings)
         {
@@ -59,6 +76,8 @@ namespace BlastLab.Presentation
                 piece.transform.SetParent(transform, false);
                 var body = piece.AddComponent<Rigidbody>();
                 body.mass = 0.3f;
+                // Thin boards and chips are fast after a blast: speculative contacts keep them from sinking into the ground.
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 
                 objects[i] = piece;
                 transforms[i] = piece.transform;
@@ -80,7 +99,7 @@ namespace BlastLab.Presentation
             filters[i].sharedMesh = chunkMeshes != null && chunkMeshes.Length > 0
                 ? chunkMeshes[Random.Range(0, chunkMeshes.Length)]
                 : cubeMesh;
-            renderers[i].sharedMaterial = material;
+            SetSingleMaterial(i, material);
             colliders[i].center = Vector3.zero;
             colliders[i].size = Vector3.one;
             colliders[i].sharedMaterial = null;
@@ -117,6 +136,40 @@ namespace BlastLab.Presentation
                 fragment.localScale, velocity, angularVelocity, lifetime, castShadows);
         }
 
+        /// <summary>
+        /// Shows one small physical chip (TASK 015) at a world pose, only in a free slot: it never reuses a piece in use.
+        /// Fails (returns false, shows nothing) when <see cref="FreeCount"/> is at or below
+        /// <see cref="DestructionSettings.ChipPoolReserve"/> or <see cref="DestructionSettings.MaxChipsPerFrame"/> chips
+        /// already started this frame. <paramref name="material"/> null = the fragment's own materials. Chips cast no
+        /// shadow; <paramref name="lifetime"/> 0 or less = <see cref="DestructionSettings.ChipLifetime"/>. Does not allocate.
+        /// </summary>
+        public bool TrySpawnChip(in FractureSet.Fragment fragment, Vector3 position, Quaternion rotation, Material material,
+            Vector3 velocity, PhysicsMaterial physics, float density, float lifetime)
+        {
+            if (objects == null || fragment.mesh == null) return false;
+            SyncChipFrame();
+            if (chipsThisFrame >= settings.MaxChipsPerFrame) return false;
+            if (FreeCount <= settings.ChipPoolReserve) return false;
+
+            var i = TakeFree();
+            if (i < 0) return false;
+            chipsThisFrame++;
+
+            filters[i].sharedMesh = fragment.mesh;
+            if (material != null) SetSingleMaterial(i, material);
+            else renderers[i].sharedMaterials = fragment.materials;
+            colliders[i].center = fragment.colliderCenter;
+            colliders[i].size = fragment.colliderSize;
+            colliders[i].sharedMaterial = physics;
+            bodies[i].mass = Mathf.Max(0.02f, fragment.volume * density);
+
+            var maxSpeed = settings.ChipMaxSpeed;
+            if (velocity.sqrMagnitude > maxSpeed * maxSpeed) velocity = velocity.normalized * maxSpeed;
+            Show(i, position, rotation * fragment.localRotation, fragment.localScale, velocity, Random.insideUnitSphere * 6f,
+                lifetime > 0f ? lifetime : settings.ChipLifetime, false);
+            return true;
+        }
+
         /// <summary>Squared speed of the fastest visible piece (0 if none). Does not allocate.</summary>
         public float MaxActiveSpeedSqr()
         {
@@ -147,6 +200,35 @@ namespace BlastLab.Presentation
             next = (next + 1) % objects.Length;
             if (!objects[i].activeSelf) ActiveCount++;
             return i;
+        }
+
+        // First free slot from the ring position; -1 when every slot is in use (chips never reuse a piece).
+        private int TakeFree()
+        {
+            var count = objects.Length;
+            for (var n = 0; n < count; n++)
+            {
+                var i = (next + n) % count;
+                if (objects[i].activeSelf) continue;
+                ActiveCount++; // the ring position stays: break pieces keep reusing the oldest piece first
+                return i;
+            }
+            return -1;
+        }
+
+        private void SetSingleMaterial(int slot, Material material)
+        {
+            singleMaterial[0] = material;
+            renderers[slot].sharedMaterials = singleMaterial;
+            singleMaterial[0] = null;
+        }
+
+        private void SyncChipFrame()
+        {
+            var frame = Time.frameCount;
+            if (frame == chipFrame) return;
+            chipFrame = frame;
+            chipsThisFrame = 0;
         }
 
         private void Show(int i, Vector3 position, Quaternion rotation, Vector3 scale, Vector3 velocity, Vector3 angularVelocity,

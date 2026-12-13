@@ -42,6 +42,28 @@ namespace BlastLab.Simulation
         [Tooltip("Time over which a chunk shrinks away at the end of its life.")]
         [SerializeField, Min(0.05f)] private float debrisFadeTime = 1f;
 
+        [Header("Pieces and chips")]
+        [Tooltip("Most break pieces one object may have: its break pieces, detached parts and physical chips together.")]
+        [SerializeField, Min(1)] private int maxPiecesPerObject = 24;
+        [Tooltip("Pieces kept free under the limit for chips (content check: biggest break + parts + this <= limit).")]
+        [SerializeField, Min(0)] private int minChipReserve = 2;
+        [Tooltip("Game damage of one hit that knocks chips off an object without breaking it.")]
+        [SerializeField, Min(0f)] private float chipHitDamage = 8f;
+        [Tooltip("Fewest physical chips one strong hit or break tries to knock off.")]
+        [SerializeField, Min(0)] private int chipsPerHitMin = 2;
+        [Tooltip("Most physical chips one strong hit or break tries to knock off.")]
+        [SerializeField, Min(0)] private int chipsPerHitMax = 4;
+        [Tooltip("Seconds before the same object can chip again.")]
+        [SerializeField, Min(0f)] private float chipHitCooldown = 0.3f;
+        [Tooltip("Physical chips started per frame across the scene.")]
+        [SerializeField, Min(0)] private int maxChipsPerFrame = 8;
+        [Tooltip("Seconds a chip lies before it shrinks away.")]
+        [SerializeField, Min(0.5f)] private float chipLifetime = 5f;
+        [Tooltip("Free debris pool slots chips never use, so they never push out break pieces.")]
+        [SerializeField, Min(0)] private int chipPoolReserve = 24;
+        [Tooltip("Fastest a chip may fly off (m/s), so small pieces do not shoot away.")]
+        [SerializeField, Min(0f)] private float chipMaxSpeed = 6f;
+
         public float ImpactDamageThreshold => impactDamageThreshold;
         public float ImpactDamagePerImpulse => impactDamagePerImpulse;
         public float WakeSpeed => wakeSpeed;
@@ -54,6 +76,16 @@ namespace BlastLab.Simulation
         public float DebrisScatter => debrisScatter;
         public float DebrisLifetime => debrisLifetime;
         public float DebrisFadeTime => debrisFadeTime;
+        public int MaxPiecesPerObject => maxPiecesPerObject;
+        public int MinChipReserve => minChipReserve;
+        public float ChipHitDamage => chipHitDamage;
+        public int ChipsPerHitMin => Mathf.Min(chipsPerHitMin, chipsPerHitMax);
+        public int ChipsPerHitMax => Mathf.Max(chipsPerHitMin, chipsPerHitMax);
+        public float ChipHitCooldown => chipHitCooldown;
+        public int MaxChipsPerFrame => maxChipsPerFrame;
+        public float ChipLifetime => chipLifetime;
+        public int ChipPoolReserve => chipPoolReserve;
+        public float ChipMaxSpeed => chipMaxSpeed;
 
         /// <summary>Builds the per-tier integrity table. Throws if the values are invalid.</summary>
         public IntegrityTable CreateIntegrityTable() => new IntegrityTable(integrityPerTier);

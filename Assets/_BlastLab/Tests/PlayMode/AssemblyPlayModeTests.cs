@@ -458,7 +458,7 @@ namespace BlastLab.Tests.PlayMode
             var strong = new BlastProfile(3f, max * 10f, 0f, 0f, new[] { 1f, 1f, 1f });
             block.ApplyBlast(strong, collider.bounds.center, collider.bounds.center);
             Assert.IsTrue(block.IsBroken);
-            Assert.AreEqual(pieces, pool.ActiveCount, "pieces come from the pool as before");
+            Assert.AreEqual(pieces + block.ChipsSpawned, pool.ActiveCount, "pieces come from the pool as before");
         }
     }
 }

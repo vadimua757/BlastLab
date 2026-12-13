@@ -12,19 +12,36 @@ namespace BlastLab.Editor
     public static class CatalogValidator
     {
         public const string MaterialKindSettingsPath = "Assets/_BlastLab/ScriptableObjects/MaterialKindSettings.asset";
+        public const string VfxSettingsPath = "Assets/_BlastLab/ScriptableObjects/VfxSettings.asset";
+
+        /// <summary>Allowed difference between the volumes of a fracture set's side variants (TASK 015).</summary>
+        public const float VariantVolumeTolerance = 0.02f;
+
+        /// <summary>Wood chips: pieces in the chip set and their largest size in metres (TASK 015).</summary>
+        public const int MinWoodChips = 2;
+        public const int MaxWoodChips = 4;
+        public const float MaxChipSize = 0.2f;
 
         [MenuItem("BlastLab/Validate Catalog")]
         public static void ValidateFromMenu()
         {
-            var problems = Validate();
+            var warnings = new List<string>();
+            var problems = Validate(warnings);
+            if (warnings.Count > 0) Debug.LogWarning("BlastLab: catalog notes:\n- " + string.Join("\n- ", warnings));
             if (problems.Count == 0) Debug.Log("BlastLab: catalog is valid.");
             else Debug.LogWarning("BlastLab: catalog problems:\n- " + string.Join("\n- ", problems));
         }
 
-        /// <summary>Human-readable problems; empty when everything is fine.</summary>
-        public static List<string> Validate()
+        /// <summary>
+        /// Human-readable problems; empty when everything is fine. <paramref name="warnings"/> (optional) gets notes that do
+        /// not fail the check, such as wood that has no splinters or chips yet.
+        /// </summary>
+        public static List<string> Validate(List<string> warnings = null)
         {
             var problems = new List<string>();
+            var settings = YardBudgets.LoadDestructionSettings();
+            if (settings == null) problems.Add($"DestructionSettings not found at {YardBudgets.DestructionSettingsPath}.");
+            var kinds = AssetDatabase.LoadAssetAtPath<MaterialKindSettings>(MaterialKindSettingsPath);
             var catalog = AssetDatabase.LoadAssetAtPath<ObjectCatalogConfig>(ObjectAuthoring.CatalogPath);
             if (catalog == null)
             {
@@ -63,11 +80,17 @@ namespace BlastLab.Editor
                 if (config.Category != ObjectCategory.Charge && (config.Fracture == null || config.Fracture.Fragments.Count == 0))
                     problems.Add($"{name}: no break pieces (BlastLab ▸ Generate Fracture Sets).");
 
-                var pieceLimit = YardBudgets.PieceLimit(config.Id);
-                var pieces = (config.Fracture != null ? config.Fracture.Fragments.Count : 0)
+                // The largest break (side variant) + detached parts + the chip reserve of materials with chips.
+                var pieceLimit = YardBudgets.PieceLimit(config.Id, settings);
+                var hasChips = kinds != null && kinds.Has(config.MaterialKind) && kinds.Get(config.MaterialKind).HasChips;
+                var chipReserve = hasChips ? YardBudgets.ChipReserve(settings) : 0;
+                var pieces = (config.Fracture != null ? config.Fracture.MaxPiecesPerBreak : 0)
                     + (config.Assembly != null ? config.Assembly.PieceCount : 0);
-                if (pieces > pieceLimit)
-                    problems.Add($"{name}: {pieces} break pieces (detached parts included), budget {pieceLimit}.");
+                if (pieces + chipReserve > pieceLimit)
+                    problems.Add(chipReserve > 0
+                        ? $"{name}: {pieces} break pieces (detached parts included) + {chipReserve} chip reserve, budget {pieceLimit}."
+                        : $"{name}: {pieces} break pieces (detached parts included), budget {pieceLimit}.");
+                ValidateVariants(name, config.Fracture, problems);
 
                 ValidateAssembly(name, config.Prefab, config.Assembly, problems);
 
@@ -79,7 +102,119 @@ namespace BlastLab.Editor
             }
 
             ValidateMaterialKinds(problems);
+            ValidateSplinters(kinds, AssetDatabase.LoadAssetAtPath<VfxSettings>(VfxSettingsPath), problems, warnings);
             return problems;
+        }
+
+        /// <summary>
+        /// Side variants of a fracture set (TASK 015): each non-empty, indices valid and used once per variant, and every
+        /// variant's volume within <see cref="VariantVolumeTolerance"/> of the first variant's (each must make the whole
+        /// object). A set without variants is not checked.
+        /// </summary>
+        public static void ValidateVariants(string name, FractureSet set, List<string> problems)
+        {
+            if (set == null || !set.HasVariants) return;
+            var fragments = set.Fragments;
+            var variants = set.Variants;
+            var used = new HashSet<int>();
+            var reference = -1f;
+            for (var v = 0; v < variants.Count; v++)
+            {
+                var variant = variants[v];
+                var label = string.IsNullOrEmpty(variant.name) ? v.ToString() : variant.name;
+                if (variant.fragments == null || variant.fragments.Length == 0)
+                {
+                    problems.Add($"{name}: variant {label} has no pieces.");
+                    continue;
+                }
+
+                used.Clear();
+                var volume = 0f;
+                var valid = true;
+                foreach (var index in variant.fragments)
+                {
+                    if (index < 0 || index >= fragments.Count)
+                    {
+                        problems.Add($"{name}: variant {label} uses fragment {index}, the set has {fragments.Count}.");
+                        valid = false;
+                        continue;
+                    }
+                    if (!used.Add(index))
+                    {
+                        problems.Add($"{name}: variant {label} uses fragment {index} twice.");
+                        valid = false;
+                        continue;
+                    }
+                    volume += fragments[index].volume;
+                }
+                if (!valid) continue;
+
+                if (reference < 0f) reference = volume;
+                else if (reference > 0f && Mathf.Abs(volume - reference) > reference * VariantVolumeTolerance)
+                    problems.Add($"{name}: variant {label} volume {volume:0.###} differs from the first variant's {reference:0.###} by more than {VariantVolumeTolerance:P0}.");
+            }
+        }
+
+        /// <summary>
+        /// Splinters and chips (TASK 015). Wood must have splinter meshes, a material and a chip set of
+        /// <see cref="MinWoodChips"/>–<see cref="MaxWoodChips"/> small pieces once any of that is set; while wood has none of
+        /// it yet, only a warning is added. Any kind's chip set must have meshes and small pieces; the kinds' live splinter
+        /// caps together must fit <see cref="VfxSettings.MaxSplinterParticles"/>.
+        /// </summary>
+        public static void ValidateSplinters(MaterialKindSettings kinds, VfxSettings vfx, List<string> problems, List<string> warnings)
+        {
+            if (kinds == null) return;
+            var liveTotal = 0;
+            foreach (MaterialKind kind in Enum.GetValues(typeof(MaterialKind)))
+            {
+                if (!kinds.Has(kind)) continue;
+                var settings = kinds.Get(kind);
+                var look = settings.splinters;
+                var hasAnySplinterData = look.material != null || (look.meshes != null && look.meshes.Length > 0);
+
+                if (kind == MaterialKind.Wood)
+                {
+                    if (!hasAnySplinterData && settings.chipSet == null)
+                        warnings?.Add("MaterialKindSettings: Wood has no splinters and no chip set yet (TASK 015 tech-art).");
+                    else
+                    {
+                        if (!look.IsEnabled) problems.Add("MaterialKindSettings: Wood splinters need at least one mesh and a material.");
+                        if (settings.chipSet == null) problems.Add("MaterialKindSettings: Wood has no chip set.");
+                        else if (settings.chipSet.Fragments.Count < MinWoodChips || settings.chipSet.Fragments.Count > MaxWoodChips)
+                            problems.Add($"MaterialKindSettings: Wood chip set has {settings.chipSet.Fragments.Count} pieces, expected {MinWoodChips}–{MaxWoodChips}.");
+                    }
+                }
+
+                if (look.IsEnabled)
+                {
+                    liveTotal += look.maxLive;
+                    if (look.maxLive <= 0) problems.Add($"MaterialKindSettings: {kind} splinters need a live cap (maxLive).");
+                    if (look.lifetime <= 0f || look.lifetime > 2.5f) problems.Add($"MaterialKindSettings: {kind} splinter lifetime must be 0–2.5 s.");
+                }
+                if (settings.chipSet != null) ValidateChipSet(kind, settings.chipSet, problems);
+            }
+
+            if (vfx != null && liveTotal > vfx.MaxSplinterParticles)
+                problems.Add($"MaterialKindSettings: splinter live caps add up to {liveTotal}, VfxSettings allows {vfx.MaxSplinterParticles}.");
+        }
+
+        private static void ValidateChipSet(MaterialKind kind, FractureSet chipSet, List<string> problems)
+        {
+            var chips = chipSet.Fragments;
+            if (chips.Count == 0) problems.Add($"MaterialKindSettings: {kind} chip set {chipSet.name} is empty.");
+            for (var i = 0; i < chips.Count; i++)
+            {
+                var chip = chips[i];
+                if (chip.mesh == null)
+                {
+                    problems.Add($"MaterialKindSettings: {kind} chip {i} has no mesh.");
+                    continue;
+                }
+                var size = Vector3.Scale(chip.mesh.bounds.size, chip.localScale);
+                var largest = Mathf.Max(Mathf.Abs(size.x), Mathf.Max(Mathf.Abs(size.y), Mathf.Abs(size.z)));
+                if (largest > MaxChipSize) problems.Add($"MaterialKindSettings: {kind} chip {i} is {largest:0.##} m, at most {MaxChipSize} m.");
+                if (chip.volume <= 0f) problems.Add($"MaterialKindSettings: {kind} chip {i} has no volume (mass).");
+            }
         }
 
         /// <summary>

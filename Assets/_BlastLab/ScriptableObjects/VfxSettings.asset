@@ -14,6 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: BlastLab.Presentation::BlastLab.Presentation.VfxSettings
   maxActiveEffects: 6
   effectLifetime: 3.5
+  maxBreakEffects: 10
+  maxBreakSoundsPerFrame: 2
+  maxSplinterParticles: 400
+  maxSplinterPerBurst: 150
+  maxSplinterPerFrame: 250
   scalePerReach: 0.33333334
   flashLightIntensity: 8
   flashLightRangeFactor: 2.5

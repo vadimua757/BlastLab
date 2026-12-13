@@ -6,11 +6,16 @@ using UnityEngine;
 
 namespace BlastLab.Tests
 {
-    /// <summary>Per-piece debris lifetime (TASK 014: glass shards vanish sooner) and shadow switch of the pool.</summary>
+    /// <summary>
+    /// Per-piece debris lifetime (TASK 014: glass shards vanish sooner) and shadow switch of the pool; TASK 015 chips use
+    /// only free slots above the reserve, a per-frame cap and no shadows.
+    /// </summary>
     public class DebrisPoolTests
     {
         private const int Capacity = 8;
         private const float GlassLifetime = 6f;
+        private const int ChipReserve = 2;
+        private const int ChipsPerFrame = 3;
 
         private GameObject root;
         private DestructionSettings settings;
@@ -23,6 +28,8 @@ namespace BlastLab.Tests
             settings = ScriptableObject.CreateInstance<DestructionSettings>();
             var serialized = new SerializedObject(settings);
             serialized.FindProperty("debrisCapacity").intValue = Capacity;
+            serialized.FindProperty("chipPoolReserve").intValue = ChipReserve;
+            serialized.FindProperty("maxChipsPerFrame").intValue = ChipsPerFrame;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             root = new GameObject("DebrisPoolTest");
@@ -30,6 +37,7 @@ namespace BlastLab.Tests
             pool.Initialize(settings);
             fragment = new FractureSet.Fragment
             {
+                mesh = new Mesh { name = "TestChip" },
                 materials = new Material[0],
                 localRotation = Quaternion.identity,
                 localScale = Vector3.one,
@@ -41,6 +49,7 @@ namespace BlastLab.Tests
         [TearDown]
         public void TearDown()
         {
+            if (fragment.mesh != null) Object.DestroyImmediate(fragment.mesh);
             Object.DestroyImmediate(root);
             Object.DestroyImmediate(settings);
         }
@@ -49,6 +58,61 @@ namespace BlastLab.Tests
             pool.SpawnFragment(fragment, root.transform, Vector3.zero, Vector3.zero, null, 1f, lifetime, castShadows);
 
         private void SpawnDefault() => pool.SpawnFragment(fragment, root.transform, Vector3.zero, Vector3.zero, null, 1f);
+
+        private bool SpawnChip(Vector3 velocity = default) =>
+            pool.TrySpawnChip(fragment, Vector3.zero, Quaternion.identity, null, velocity, null, 1f, 0f);
+
+        private int ActiveSlot(int nth)
+        {
+            for (var i = 0; i < pool.Capacity; i++)
+                if (root.transform.GetChild(i).gameObject.activeSelf && nth-- == 0) return i;
+            return -1;
+        }
+
+        [Test]
+        public void Chips_StopAtTheFrameCap_UseNoShadows_AndTheChipLifetime()
+        {
+            Assert.AreEqual(Capacity, pool.FreeCount);
+            var before = pool.ChipsThisFrame;
+            Assert.AreEqual(0, before);
+            for (var i = 0; i < ChipsPerFrame; i++) Assert.IsTrue(SpawnChip(), $"chip {i}");
+            Assert.IsFalse(SpawnChip(), "per-frame cap");
+            Assert.AreEqual(ChipsPerFrame, pool.ChipsThisFrame);
+            Assert.AreEqual(ChipsPerFrame, pool.ActiveCount);
+            Assert.AreEqual(Capacity - ChipsPerFrame, pool.FreeCount);
+            var slot = ActiveSlot(0);
+            Assert.IsFalse(pool.CastsShadow(slot), "chips cast no shadow");
+            Assert.AreEqual(settings.ChipLifetime, pool.LifetimeOf(slot));
+        }
+
+        [Test]
+        public void Chips_NeverReuseAPieceInUse_AndLeaveTheReserve()
+        {
+            for (var i = 0; i < Capacity - ChipReserve - 1; i++) SpawnDefault(); // 5 pieces in use, 3 free
+            Assert.AreEqual(ChipReserve + 1, pool.FreeCount);
+            Assert.IsTrue(SpawnChip(), "one slot above the reserve");
+            Assert.AreEqual(ChipReserve, pool.FreeCount);
+            Assert.IsFalse(SpawnChip(), "the reserve is kept for break pieces");
+            Assert.AreEqual(Capacity - ChipReserve, pool.ActiveCount);
+
+            pool.ReleaseAll();
+            for (var i = 0; i < Capacity; i++) SpawnDefault();
+            Assert.AreEqual(0, pool.FreeCount);
+            Assert.IsFalse(SpawnChip(), "pool full: no chip, nothing reused");
+            Assert.AreEqual(Capacity, pool.ActiveCount);
+        }
+
+        [Test]
+        public void Chips_AreSlowedToTheMaxSpeed_AndNeedAMesh()
+        {
+            Assert.IsTrue(SpawnChip(Vector3.right * 100f));
+            var body = root.transform.GetChild(ActiveSlot(0)).GetComponent<Rigidbody>();
+            Assert.LessOrEqual(body.linearVelocity.magnitude, settings.ChipMaxSpeed + 1e-3f);
+
+            var noMesh = fragment;
+            noMesh.mesh = null;
+            Assert.IsFalse(pool.TrySpawnChip(noMesh, Vector3.zero, Quaternion.identity, null, Vector3.zero, null, 1f, 0f));
+        }
 
         [Test]
         public void ShortLifetimePiece_VanishesBeforeDefaultPieces()

@@ -59,7 +59,8 @@ namespace BlastLab.Tests.PlayMode
             bottomBlock.Break();
 
             Assert.IsFalse(bottomBlock.gameObject.activeSelf, "The intact block is hidden.");
-            Assert.AreEqual(bottomBlock.PieceCount, pool.ActiveCount, "The block breaks into its pre-made pieces.");
+            Assert.AreEqual(bottomBlock.PieceCount + bottomBlock.ChipsSpawned, pool.ActiveCount,
+                "The block breaks into its pre-made pieces (plus its physical chips, TASK 015).");
             Assert.Greater(bottomBlock.PieceCount, 1);
             Assert.AreEqual(capacity, pool.Capacity, "No new debris objects are created.");
             Assert.AreEqual(bottom, brokenId);

@@ -43,6 +43,9 @@ namespace BlastLab.Presentation
         /// <summary>Raised when a block breaks: centre, size and material kind (for dust and sound).</summary>
         public event Action<Vector3, Vector3, MaterialKind> BlockShattered;
 
+        /// <summary>Raised when a strong hit chips a block without breaking it: point, outward normal, strength 0..1, kind.</summary>
+        public event Action<Vector3, Vector3, float, MaterialKind> BlockChipped;
+
         public int SpawnedCount => views.Count;
 
         /// <summary>The layout shown (challenge authoring captures it); null before <see cref="Initialize"/>.</summary>
@@ -178,6 +181,7 @@ namespace BlastLab.Presentation
                 }
                 block.Broken += OnBlockBroken;
                 block.Shattered += OnBlockShattered;
+                block.Chipped += OnBlockChipped;
                 blocks[placed.InstanceId] = block;
             }
 
@@ -226,6 +230,9 @@ namespace BlastLab.Presentation
 
         private void OnBlockShattered(Vector3 center, Vector3 size, MaterialKind kind) => BlockShattered?.Invoke(center, size, kind);
 
+        private void OnBlockChipped(Vector3 point, Vector3 normal, float strength, MaterialKind kind) =>
+            BlockChipped?.Invoke(point, normal, strength, kind);
+
         private void OnModeChanged(SandboxMode mode)
         {
             if (mode == SandboxMode.Launch) ArmForLaunch();
@@ -272,6 +279,7 @@ namespace BlastLab.Presentation
             {
                 block.Broken -= OnBlockBroken;
                 block.Shattered -= OnBlockShattered;
+                block.Chipped -= OnBlockChipped;
                 if (block.Assembly != null) block.Assembly.PartShattered -= OnBlockShattered;
                 blocks.Remove(instanceId);
             }
