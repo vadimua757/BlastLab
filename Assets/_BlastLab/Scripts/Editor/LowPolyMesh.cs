@@ -224,6 +224,57 @@ namespace BlastLab.Editor
                 foreach (var index in other.submeshes[s]) submeshes[s].Add(start + index);
         }
 
+        /// <summary>
+        /// Copies an imported mesh (positions, normals, UV0) into this builder, placed with <paramref name="pose"/>
+        /// (rotation + translation). Sub-mesh <c>s</c> of <paramref name="source"/> goes into builder sub-mesh
+        /// <c>submeshToSlot[s]</c>; vertex order is kept (dent stages match their basis vertex by vertex).
+        /// A missing UV0 becomes (0, 0); missing normals throw, since the Blender exports always carry flat normals.
+        /// </summary>
+        public void AppendMesh(Mesh source, int[] submeshToSlot, Matrix4x4 pose)
+        {
+            if (source == null) throw new System.ArgumentNullException(nameof(source));
+            if (submeshToSlot == null || submeshToSlot.Length != source.subMeshCount)
+                throw new System.ArgumentException(
+                    $"Mesh '{source.name}' has {source.subMeshCount} sub-meshes but the slot map has {submeshToSlot?.Length ?? 0} entries.", nameof(submeshToSlot));
+            foreach (var slot in submeshToSlot)
+                if (slot < 0 || slot >= submeshes.Length)
+                    throw new System.ArgumentOutOfRangeException(nameof(submeshToSlot), $"Slot {slot} is outside 0..{submeshes.Length - 1}.");
+
+            var sourceVertices = new List<Vector3>();
+            var sourceNormals = new List<Vector3>();
+            var sourceUvs = new List<Vector2>();
+            source.GetVertices(sourceVertices);
+            source.GetNormals(sourceNormals);
+            source.GetUVs(0, sourceUvs);
+            if (sourceNormals.Count != sourceVertices.Count)
+                throw new System.InvalidOperationException($"Mesh '{source.name}' has no normals.");
+
+            var start = vertices.Count;
+            var normalMatrix = pose.inverse.transpose; // = the rotation for the usual rigid poses
+            for (var i = 0; i < sourceVertices.Count; i++)
+            {
+                vertices.Add(pose.MultiplyPoint3x4(sourceVertices[i]));
+                normals.Add(normalMatrix.MultiplyVector(sourceNormals[i]).normalized);
+                uvs.Add(i < sourceUvs.Count ? sourceUvs[i] : Vector2.zero);
+            }
+
+            var mirrored = pose.determinant < 0f; // a mirroring pose turns the faces inside out; keep them facing outwards
+            var indices = new List<int>();
+            for (var s = 0; s < source.subMeshCount; s++)
+            {
+                if (source.GetTopology(s) != MeshTopology.Triangles)
+                    throw new System.InvalidOperationException($"Mesh '{source.name}': sub-mesh {s} is not triangles.");
+                source.GetTriangles(indices, s);
+                var list = submeshes[submeshToSlot[s]];
+                for (var t = 0; t + 2 < indices.Count; t += 3)
+                {
+                    list.Add(start + indices[t]);
+                    list.Add(start + indices[mirrored ? t + 2 : t + 1]);
+                    list.Add(start + indices[mirrored ? t + 1 : t + 2]);
+                }
+            }
+        }
+
         // ---------- Output ----------
 
         /// <summary>

@@ -1,0 +1,556 @@
+{
+  "format": 1,
+  "id": "prop_car_sedan",
+  "blender": "5.3.1",
+  "slots": [
+    "Paint",
+    "Rubber",
+    "Accent"
+  ],
+  "parts": [
+    {
+      "name": "body_front",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 438,
+      "hash": "e3a8569891bd1b6b21dfa6fc01a154e6117790a6d6ba48052b6e76eaec1fa276"
+    },
+    {
+      "name": "body_middle",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 284,
+      "hash": "877f9dfcec90edb8600adb54ea936687d036c014d03ee80029e56735bd740119"
+    },
+    {
+      "name": "body_rear",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 360,
+      "hash": "ba3439b7fd0851099adbf129c572a3ee6bd9298f750eea2c07c8fa30fd08d333"
+    },
+    {
+      "name": "body_cabin_front",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 204,
+      "hash": "03fab44758d7d6c886fd4a5dab6a6e1fd4849b0da1f989c092b2717ac0649505"
+    },
+    {
+      "name": "body_cabin_rear",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 152,
+      "hash": "9c998d4f8271a32d22bcd815c4ebab4bd70e5dc1dd60851878e4905705d47b98"
+    },
+    {
+      "name": "wheel_fl",
+      "group": "wheel_fl",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 288,
+      "hash": "91165d59655622d68617576c79646331e071080abbfca03b10a621438d6c7810"
+    },
+    {
+      "name": "wheel_fr",
+      "group": "wheel_fr",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 288,
+      "hash": "db9e7a22e52959c3438a759bd16fc2522a9f010bb074c5f762515306111415de"
+    },
+    {
+      "name": "wheel_rl",
+      "group": "wheel_rl",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 288,
+      "hash": "000cbd169eb7ddad037ef36373c60c415bb24889fc547cba6beb6ce2c46cc30e"
+    },
+    {
+      "name": "wheel_rr",
+      "group": "wheel_rr",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 288,
+      "hash": "adacfbbb075260dc8b7e39b35b386ec1ef5454a21c74ab45cdaeb76c96511f59"
+    },
+    {
+      "name": "door_left",
+      "group": "door_left",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 112,
+      "hash": "26f0119ee0c3671a085158fabd6bbb1a0b4a20585ad8027b28dd29f22fb7d559"
+    },
+    {
+      "name": "door_right",
+      "group": "door_right",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 112,
+      "hash": "66153b497e06146946485b6495cabf84fd9ce87202348f87488418cda9ca9036"
+    },
+    {
+      "name": "hood",
+      "group": "hood",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 28,
+      "hash": "cc0d8dc2ce55e32ab11dc130384dd7006e05e9aa46699108f15f23c390470e1b"
+    },
+    {
+      "name": "trunk",
+      "group": "trunk",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 28,
+      "hash": "e5d73051cf0178136f1f25d966cff4baea2c544b643e3ccabd9553d84da7ec0c"
+    },
+    {
+      "name": "windshield_0",
+      "group": "glass_windshield",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.3176775,
+        "y": -0.6317286,
+        "z": 0.3176775,
+        "w": 0.6317286
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "74a0184e4b16fc53e1584ea71ea819f99762e0b349d0e7056323c8c300f8c349"
+    },
+    {
+      "name": "windshield_1",
+      "group": "glass_windshield",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.3176775,
+        "y": -0.6317286,
+        "z": 0.3176775,
+        "w": 0.6317286
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "6da8833e38ce9033e86b0c8fcc4cfb10c50f324524d72bc6f09d2f112680261e"
+    },
+    {
+      "name": "windshield_2",
+      "group": "glass_windshield",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.3176775,
+        "y": -0.6317286,
+        "z": 0.3176775,
+        "w": 0.6317286
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "65e9678b6ebedc386629a6091954b030ed66b2012189302c15fd82fbf8560253"
+    },
+    {
+      "name": "windshield_3",
+      "group": "glass_windshield",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.3176775,
+        "y": -0.6317286,
+        "z": 0.3176775,
+        "w": 0.6317286
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "814c2d353ec5d1b84820fe1ae6157f8942340868f6ea7a1c0ecfe0c83dc59a2a"
+    },
+    {
+      "name": "rear_glass_0",
+      "group": "glass_rear",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.6445996,
+        "y": -0.2906739,
+        "z": 0.6445996,
+        "w": 0.2906739
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "fb38932ba3e0ab55a217df7f116cc7b16da7e66bdaa15d16a4bc5ac29c3a5f99"
+    },
+    {
+      "name": "rear_glass_1",
+      "group": "glass_rear",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.6445996,
+        "y": -0.2906739,
+        "z": 0.6445996,
+        "w": 0.2906739
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "9a22d11ee59102a3793af94bd6ce2e2d41e516384077120b57625b0c7a6b8aa8"
+    },
+    {
+      "name": "rear_glass_2",
+      "group": "glass_rear",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.6445996,
+        "y": -0.2906739,
+        "z": 0.6445996,
+        "w": 0.2906739
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 16,
+      "hash": "c59af98a2ea1e3135feb9b3d1316b068501718e27e4d8c541cdbd42b97a47b5d"
+    },
+    {
+      "name": "glass_side_left_front",
+      "group": "glass_side_left",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": -0.1420765,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.9898557
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "407a782bdbbb59797a8330c0cb459dc97af7b6e0d807ebe2d39daf005202a858"
+    },
+    {
+      "name": "glass_side_left_rear",
+      "group": "glass_side_left",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": -0.1420765,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.9898557
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "2f4fe34093054a187e0a995531ae19d8529d3e3e2657dbf96e47f7817ef91aed"
+    },
+    {
+      "name": "glass_side_right_front",
+      "group": "glass_side_right",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.1420765,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.9898557
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "825b73996657e11bdec55a70c4343be3c89a336746b83ee7d4030548aac505ab"
+    },
+    {
+      "name": "glass_side_right_rear",
+      "group": "glass_side_right",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.1420765,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.9898557
+      },
+      "stageOf": "",
+      "stage": 0,
+      "triangles": 12,
+      "hash": "33162ed0c7bf977eafdb23c6434f53ce490c7800b4d0f1ae8ea7f29d8f13781e"
+    },
+    {
+      "name": "body_front__dent1",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_front",
+      "stage": 1,
+      "triangles": 438,
+      "hash": "f9004f72028f348b927b5d70da7aac984f039c013bd9e1ac89a7d5ed7ce1e586"
+    },
+    {
+      "name": "body_middle__dent1",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_middle",
+      "stage": 1,
+      "triangles": 284,
+      "hash": "30924ed50e58ab3ba006721b7d09366f2ed2baa379037b570ac525ecfa78b337"
+    },
+    {
+      "name": "body_rear__dent1",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_rear",
+      "stage": 1,
+      "triangles": 360,
+      "hash": "83c796eb38597694ae6032790c683ee10fdf1599cc6ad005992b7b95f2baeb6f"
+    },
+    {
+      "name": "body_cabin_front__dent1",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_cabin_front",
+      "stage": 1,
+      "triangles": 204,
+      "hash": "03fab44758d7d6c886fd4a5dab6a6e1fd4849b0da1f989c092b2717ac0649505"
+    },
+    {
+      "name": "body_cabin_rear__dent1",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_cabin_rear",
+      "stage": 1,
+      "triangles": 152,
+      "hash": "5e53a45fed03f672fdc19f453e68afaabd52449371b6f94e82ee4a8e7c2f2510"
+    },
+    {
+      "name": "body_front__dent2",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_front",
+      "stage": 2,
+      "triangles": 438,
+      "hash": "038167768d779a2a83bdeabe7fb656df38adf361b10e754652e6c96a29a15247"
+    },
+    {
+      "name": "body_middle__dent2",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_middle",
+      "stage": 2,
+      "triangles": 284,
+      "hash": "c38848694a59abdc799e7a4f43d9932309d1cafa5fc75b5d6b8c2e41b64a23a7"
+    },
+    {
+      "name": "body_rear__dent2",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_rear",
+      "stage": 2,
+      "triangles": 360,
+      "hash": "20b7417c526eada0dc52f0bc6988619f88eada129fc81d1cfa2eed2049643df3"
+    },
+    {
+      "name": "body_cabin_front__dent2",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_cabin_front",
+      "stage": 2,
+      "triangles": 204,
+      "hash": "e9980e621727e3ecf7a2225fb9ff8a4241a949c3eb7e9769b296b5f3f22c27ea"
+    },
+    {
+      "name": "body_cabin_rear__dent2",
+      "group": "body",
+      "wall": "",
+      "board": -1,
+      "frame": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "stageOf": "body_cabin_rear",
+      "stage": 2,
+      "triangles": 152,
+      "hash": "0fa0ef121aac27d6c7ecafdf904fce313789ee24da9f323191f4e57671eb2686"
+    }
+  ]
+}

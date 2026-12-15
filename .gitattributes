@@ -11,3 +11,4 @@
 *.wav binary
 *.mp3 binary
 *.ogg binary
+*.parts.json text eol=lf

@@ -16,8 +16,9 @@ namespace BlastLab.Editor
     /// (one mesh, up to two materials) in Art/Models/Yard, writes the prefab and a Prebuilt FractureSet whose pieces are
     /// exactly those parts, and creates the catalog entry through <see cref="ObjectAuthoring.Create"/> when it is missing.
     /// It also builds the multi-part objects that are damaged gradually (TASK 014b: sedan, bicycle): a body with dent
-    /// stage meshes (<see cref="DentBaker"/>) and break pieces, plus parts on their own child objects (wheels, doors,
-    /// glass…) with their pool pieces, all described by an <see cref="AssemblyConfig"/>.
+    /// stage meshes and break pieces, plus parts on their own child objects (wheels, doors, glass…) with their pool
+    /// pieces, all described by an <see cref="AssemblyConfig"/>. TASK 016a: the sedan's geometry and dent stages come
+    /// from a Blender export (<see cref="YardSourceModel"/>); everything else about it stays in this file.
     /// TASK 015.2: the shed's set holds single boards and whole wall panels, with four side variants (near wall in boards,
     /// far walls as panels); see <see cref="DescribeShed"/>.
     /// Rerunning updates everything in place (asset GUIDs, ids and catalog order stay). Tune the constants and rerun;
@@ -916,7 +917,17 @@ namespace BlastLab.Editor
             public float[] StageFractions;
             public float DentDepth;     // deepest dent at the last stage, metres; 0 = no stage meshes
             public float DentMinHeight; // vertices below this (underbody) never move
+            public DentSource DentSource; // where the dent stage meshes come from (DentDepth > 0)
             public Func<AssemblyModel> Build;
+        }
+
+        /// <summary>Where a multi-part object's dent stage meshes come from.</summary>
+        private enum DentSource
+        {
+            /// <summary>Baked here from the body mesh by <see cref="DentBaker"/>.</summary>
+            Baker,
+            /// <summary>The model's own stage meshes (Blender shape keys, <see cref="AssemblyModel.BodyStages"/>), checked, never replaced.</summary>
+            ShapeKeyStages,
         }
 
         private sealed class PartModel
@@ -932,6 +943,8 @@ namespace BlastLab.Editor
         private sealed class AssemblyModel
         {
             public readonly List<Piece> Body = new List<Piece>();
+            /// <summary>Dent stage k + 1: one piece per <see cref="Body"/> piece, same order (DentSource.ShapeKeyStages).</summary>
+            public readonly List<List<Piece>> BodyStages = new List<List<Piece>>();
             public readonly List<PartModel> Parts = new List<PartModel>();
 
             public PartModel Part(string name, AssemblyPartKind kind, MaterialKind material, float integrityScale, int detachAtBodyStage)
@@ -959,11 +972,11 @@ namespace BlastLab.Editor
         {
             new AssemblySpec
             {
-                Id = "prop_car_sedan", DisplayName = "Sedan", Category = ObjectCategory.Prop, Durability = DurabilityTier.Medium,
+                Id = SedanId, DisplayName = "Sedan", Category = ObjectCategory.Prop, Durability = DurabilityTier.Medium,
                 Cells = new Vector3Int(9, 3, 4), Kind = MaterialKind.Metal, Group = CatalogGroup.Auto,
                 Materials = new[] { "Car_Paint", "Rubber_Dark", "Glass_Tinted" },
                 BodyIntegrityScale = SedanBodyScale, StageFractions = new[] { 0.75f, 0.4f },
-                DentDepth = 0.1f, DentMinHeight = 0.32f, Build = BuildSedan,
+                DentDepth = 0.1f, DentMinHeight = 0.32f, DentSource = DentSource.ShapeKeyStages, Build = BuildSedan,
             },
             new AssemblySpec
             {
@@ -971,7 +984,7 @@ namespace BlastLab.Editor
                 Cells = new Vector3Int(4, 2, 1), Kind = MaterialKind.Metal, Group = CatalogGroup.Auto,
                 Materials = new[] { "Car_Paint", "Rubber_Dark", "SafeChrome" },
                 BodyIntegrityScale = BicycleBodyScale, StageFractions = new[] { 0.75f, 0.4f },
-                DentDepth = 0f, Build = BuildBicycle,
+                DentDepth = 0f, DentSource = DentSource.Baker, Build = BuildBicycle,
             },
         };
 
@@ -1089,9 +1102,13 @@ namespace BlastLab.Editor
             }
 
             // Dent stages: same vertices as the body, pushed in a little more at each stage.
-            var stageMeshes = spec.DentDepth > 0f
-                ? DentBaker.Bake(bodyMesh, spec.Id, spec.StageFractions.Length, spec.DentDepth, spec.DentMinHeight)
-                : Array.Empty<Mesh>();
+            var stageMeshes = Array.Empty<Mesh>();
+            if (spec.DentDepth > 0f)
+                stageMeshes = spec.DentSource == DentSource.ShapeKeyStages
+                    ? ShapeKeyStageMeshes(spec, model, bodyMesh, bodyUsed)
+                    : DentBaker.Bake(bodyMesh, spec.Id, spec.StageFractions.Length, spec.DentDepth, spec.DentMinHeight);
+            else if (model.BodyStages.Count > 0)
+                throw new InvalidOperationException($"{spec.Id}: the model has dent stages but DentDepth is 0.");
 
             var prefab = WriteAssemblyPrefab(spec.Id, footprint, bodyMesh, bodyMaterials, visuals);
             var set = WriteBodyFractureSet(spec.Id, bodyFragments, bodyPieceMeshes);
@@ -1283,232 +1300,213 @@ namespace BlastLab.Editor
 
         // ---------- Sedan (9 x 3 x 4 cells = 4.5 x 1.5 x 2 m) ----------
 
-        // A generic four-door saloon, front at +X, left side at +Z. No brand, badge or real model: plain wedge shapes.
-        // Body = lower shell (side profile, cut into small cells so dents have vertices to move) + cabin; 5 break
-        // pieces. Parts: 4 wheels, 2 front doors, hood, trunk, windshield (4 shards), rear glass (3), side glass 2 × 2.
-        // Pieces: 5 + 8 + 11 = 24, the object budget.
-        private static readonly Vector2[] SedanLower =
-        {
-            new Vector2(-2.18f, 0.30f), new Vector2(2.18f, 0.30f), new Vector2(2.24f, 0.42f), new Vector2(2.22f, 0.62f),
-            new Vector2(2.10f, 0.76f), new Vector2(1.85f, 0.84f), new Vector2(1.05f, 0.90f), new Vector2(-1.45f, 0.92f),
-            new Vector2(-2.05f, 0.88f), new Vector2(-2.22f, 0.74f), new Vector2(-2.25f, 0.50f),
-        };
+        // A generic four-door saloon, front at +X, left side at +Z, modelled in Blender (TASK 016a, Tools/Blender/
+        // prop_car_sedan.py) and read from Art/Models/Yard/Source/prop_car_sedan.fbx + .parts.json. The FBX is the geometry
+        // only; names, order, kinds, integrity and detach stages stay here. Body = 5 break pieces with two dent stages
+        // each (<piece>__dent1/__dent2); parts: 4 wheels, 2 front doors, hood, trunk, windshield (4 shards), rear glass (3),
+        // side glass 2 × 2. Pieces: 5 + 8 + 11 = 24, the object budget. Nothing falls back to procedural geometry: a missing
+        // or mismatching export stops the build.
+        private const string SedanId = "prop_car_sedan";
+        private static readonly string[] SedanSlots = { "Paint", "Rubber", "Accent" }; // FBX material names, in slot order
 
-        private static readonly Vector2[] SedanCabin =
-        {
-            new Vector2(-1.45f, 0.89f), new Vector2(1.02f, 0.88f), new Vector2(0.32f, 1.40f), new Vector2(0f, 1.44f), new Vector2(-0.85f, 1.42f),
-        };
+        private static readonly string[] SedanBody = { "body_front", "body_middle", "body_rear", "body_cabin_front", "body_cabin_rear" };
 
-        private const float SedanHalfWidth = 0.9f;
-        private const float SedanCabinHalfWidth = 0.76f;
-        private const float SedanWheelX = 1.4f;
-        private const float SedanWheelZ = 0.8f;
-        private const float SedanWheelRadius = 0.33f;
+        /// <summary>One AssemblyConfig part of the sedan: game data here, pieces (by name) from the Blender export.</summary>
+        private sealed class SedanPartSpec
+        {
+            public string Name;
+            public AssemblyPartKind Kind;
+            public MaterialKind Material;
+            public float IntegrityScale;
+            public int DetachAtBodyStage;
+            public string[] Pieces;
+
+            public SedanPartSpec(string name, AssemblyPartKind kind, MaterialKind material, float integrityScale, int detachAtBodyStage,
+                params string[] pieces)
+            {
+                Name = name;
+                Kind = kind;
+                Material = material;
+                IntegrityScale = integrityScale;
+                DetachAtBodyStage = detachAtBodyStage;
+                Pieces = pieces.Length > 0 ? pieces : new[] { name };
+            }
+        }
+
+        // AssemblyConfig.Parts in this order (index = PartAssembly renderer index); front doors come off at body stage 2.
+        private static readonly SedanPartSpec[] SedanParts =
+        {
+            new SedanPartSpec("wheel_fl", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 0),
+            new SedanPartSpec("wheel_fr", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 0),
+            new SedanPartSpec("wheel_rl", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 0),
+            new SedanPartSpec("wheel_rr", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 0),
+            new SedanPartSpec("door_left", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 2),
+            new SedanPartSpec("door_right", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 2),
+            new SedanPartSpec("hood", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanHoodScale, 0),
+            new SedanPartSpec("trunk", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanHoodScale, 0),
+            new SedanPartSpec("glass_windshield", AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0,
+                "windshield_0", "windshield_1", "windshield_2", "windshield_3"),
+            new SedanPartSpec("glass_rear", AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0,
+                "rear_glass_0", "rear_glass_1", "rear_glass_2"),
+            new SedanPartSpec("glass_side_left", AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0,
+                "glass_side_left_front", "glass_side_left_rear"),
+            new SedanPartSpec("glass_side_right", AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0,
+                "glass_side_right_front", "glass_side_right_rear"),
+        };
 
         private static AssemblyModel BuildSedan()
         {
-            var random = new System.Random(20261215);
+            var source = LoadSource(SedanId, SedanSlots);
+            const int stageCount = 2; // = AssemblySpec.StageFractions of the sedan
             var model = new AssemblyModel();
-            float[] lowerX = { -1.85f, -1.4f, -1.05f, -0.7f, -0.35f, 0f, 0.35f, 0.7f, 1.0f, 1.35f, 1.7f, 2.0f };
-            float[] lowerY = { 0.5f, 0.72f };
-            float[] cabinX = { -1.1f, -0.7f, -0.3f, 0.05f, 0.4f, 0.7f };
-            float[] cabinY = { 1.15f };
-            const float lowerDepth = SedanHalfWidth * 2f;
-            const float cabinDepth = SedanCabinHalfWidth * 2f;
+            var used = new HashSet<string>(StringComparer.Ordinal);
 
-            // Body pieces.
-            var front = new Piece("body_front");
-            Sliced(front, SedanLower, lowerX, lowerY, 1.0f, 3f, lowerDepth, Paint);
-            front.Plank(new Vector3(2.19f, 0.40f, 0f), Quaternion.identity, new Vector3(0.12f, 0.16f, 1.84f), Rubber, default);  // bumper
-            front.Plank(new Vector3(2.225f, 0.58f, 0f), Quaternion.identity, new Vector3(0.03f, 0.1f, 0.72f), Rubber, default);  // grille
-            foreach (var z in new[] { -0.6f, 0.6f })
-                front.Plank(new Vector3(2.17f, 0.68f, z), Quaternion.identity, new Vector3(0.05f, 0.08f, 0.34f), Accent, default); // lamps
-            foreach (var side in new[] { -1f, 1f }) WheelArch(front, SedanWheelX, side);
-
-            var middle = new Piece("body_middle");
-            Sliced(middle, SedanLower, lowerX, lowerY, -1.4f, 1.0f, lowerDepth, Paint);
-            foreach (var side in new[] { -1f, 1f })
+            YardSourcePart Take(string name, string group)
             {
-                // Rear doors: a seam and a handle (the front doors are separate parts).
-                middle.Plank(new Vector3(-0.95f, 0.61f, side * (SedanHalfWidth + 0.002f)), Quaternion.identity, new Vector3(0.012f, 0.5f, 0.004f), Rubber, default);
-                middle.Plank(new Vector3(-0.45f, 0.76f, side * (SedanHalfWidth + 0.005f)), Quaternion.identity, new Vector3(0.12f, 0.025f, 0.01f), Rubber, default);
+                var part = source.Get(name);
+                if (part.IsStage) throw new InvalidOperationException($"{source.Source}: '{name}' is a dent stage, expected a piece.");
+                if (part.Group != group)
+                    throw new InvalidOperationException($"{source.Source}: '{name}' has group '{part.Group}', expected '{group}'.");
+                used.Add(name);
+                return part;
             }
 
-            var rear = new Piece("body_rear");
-            Sliced(rear, SedanLower, lowerX, lowerY, -3f, -1.4f, lowerDepth, Paint);
-            rear.Plank(new Vector3(-2.19f, 0.42f, 0f), Quaternion.identity, new Vector3(0.12f, 0.16f, 1.84f), Rubber, default);
-            foreach (var z in new[] { -0.6f, 0.6f })
-                rear.Plank(new Vector3(-2.215f, 0.72f, z), Quaternion.identity, new Vector3(0.04f, 0.08f, 0.36f), Accent, default);
-            foreach (var side in new[] { -1f, 1f }) WheelArch(rear, -SedanWheelX, side);
+            foreach (var name in SedanBody) model.Body.Add(Piece.FromMesh(Take(name, "body")));
 
-            var cabinFront = new Piece("body_cabin_front");
-            Sliced(cabinFront, SedanCabin, cabinX, cabinY, -0.3f, 3f, cabinDepth, Paint);
-            var cabinRear = new Piece("body_cabin_rear");
-            Sliced(cabinRear, SedanCabin, cabinX, cabinY, -3f, -0.3f, cabinDepth, Paint);
-            model.Body.AddRange(new[] { front, middle, rear, cabinFront, cabinRear });
-
-            // Wheels: tyre, painted wheel disc, dark hub.
-            var axis = Quaternion.Euler(90f, 0f, 0f); // cylinder Y -> Z
-            foreach (var (name, x, z) in new[] { ("wheel_fl", SedanWheelX, SedanWheelZ), ("wheel_fr", SedanWheelX, -SedanWheelZ),
-                         ("wheel_rl", -SedanWheelX, SedanWheelZ), ("wheel_rr", -SedanWheelX, -SedanWheelZ) })
+            // Dent stage k = the body pieces' __dentk meshes, in body piece order.
+            for (var k = 1; k <= stageCount; k++) model.BodyStages.Add(new List<Piece>());
+            foreach (var name in SedanBody)
             {
-                var part = model.Part(name, AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 0);
-                var wheel = new Piece(name);
-                var outward = Mathf.Sign(z);
-                wheel.Cylinder(new Vector3(x, SedanWheelRadius, z), axis, SedanWheelRadius, 0.22f, 20, Rubber, true);
-                wheel.Cylinder(new Vector3(x, SedanWheelRadius, z + outward * 0.115f), axis, 0.21f, 0.02f, 14, Paint, false);
-                wheel.Cylinder(new Vector3(x, SedanWheelRadius, z + outward * 0.13f), axis, 0.06f, 0.016f, 8, Rubber, false);
-                part.Pieces.Add(wheel);
+                var stages = source.StagesOf(name);
+                if (stages.Count != stageCount)
+                    throw new InvalidOperationException($"{source.Source}: '{name}' has {stages.Count} dent stages, expected {stageCount}.");
+                for (var k = 0; k < stageCount; k++)
+                {
+                    if (stages[k].Stage != k + 1)
+                        throw new InvalidOperationException($"{source.Source}: '{name}' dent stages are not 1..{stageCount}.");
+                    used.Add(stages[k].Name);
+                    model.BodyStages[k].Add(Piece.FromMesh(stages[k]));
+                }
             }
 
-            // Front doors with handle and mirror; they come off at body stage 2.
-            foreach (var (name, side) in new[] { ("door_left", 1f), ("door_right", -1f) })
+            foreach (var spec in SedanParts)
             {
-                var part = model.Part(name, AssemblyPartKind.Detachable, MaterialKind.Metal, SedanPanelScale, 2);
-                var door = new Piece(name);
-                door.Plank(new Vector3(0.52f, 0.61f, side * (SedanHalfWidth + 0.0125f)), Quaternion.identity, new Vector3(0.96f, 0.5f, 0.025f), Paint, default);
-                door.Plank(new Vector3(0.15f, 0.76f, side * (SedanHalfWidth + 0.03f)), Quaternion.identity, new Vector3(0.12f, 0.025f, 0.012f), Rubber, default);
-                door.Plank(new Vector3(0.92f, 0.96f, side * 0.87f), Quaternion.identity, new Vector3(0.1f, 0.08f, 0.2f), Paint, default);
-                part.Pieces.Add(door);
+                var part = model.Part(spec.Name, spec.Kind, spec.Material, spec.IntegrityScale, spec.DetachAtBodyStage);
+                foreach (var name in spec.Pieces) part.Pieces.Add(Piece.FromMesh(Take(name, spec.Name)));
             }
 
-            // Hood and trunk lids: thin panels on the lower shell's top line.
-            var hood = model.Part("hood", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanHoodScale, 0);
-            var hoodPiece = new Piece("hood");
-            Slab(hoodPiece, OnEdge(SedanLower[5], SedanLower[6], 0.03f), OnEdge(SedanLower[6], SedanLower[5], 0.03f), 1.7f, 0.025f, 0.002f, Paint);
-            hood.Pieces.Add(hoodPiece);
-            var trunk = model.Part("trunk", AssemblyPartKind.Detachable, MaterialKind.Metal, SedanHoodScale, 0);
-            var trunkPiece = new Piece("trunk");
-            Slab(trunkPiece, OnEdge(SedanLower[7], SedanLower[8], 0.03f), OnEdge(SedanLower[8], SedanLower[7], 0.03f), 1.7f, 0.025f, 0.002f, Paint);
-            trunk.Pieces.Add(trunkPiece);
+            foreach (var part in source.Parts)
+                if (!used.Contains(part.Name))
+                    throw new InvalidOperationException($"{source.Source}: '{part.Name}' (group '{part.Group}') is not used by the sedan.");
 
-            // Glass: windshield and rear glass on the cabin slopes, side windows on the cabin sides.
-            GlassPane(model.Part("glass_windshield", AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0),
-                "windshield", SedanCabin[1], SedanCabin[2], 0.05f, 0.66f, 4, random);
-            GlassPane(model.Part("glass_rear", AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0),
-                "rear_glass", SedanCabin[4], SedanCabin[0], 0.06f, 0.64f, 3, random);
-            Vector2[] frontWindow = { new Vector2(0.03f, 0.96f), new Vector2(0.842f, 0.96f), new Vector2(0.317f, 1.35f), new Vector2(0.03f, 1.35f) };
-            Vector2[] rearWindow = { new Vector2(-1.30f, 0.96f), new Vector2(-0.09f, 0.96f), new Vector2(-0.09f, 1.35f), new Vector2(-0.86f, 1.35f) };
-            foreach (var (name, side) in new[] { ("glass_side_left", 1f), ("glass_side_right", -1f) })
-            {
-                var part = model.Part(name, AssemblyPartKind.Glass, MaterialKind.Glass, SedanGlassScale, 0);
-                var z = side * (SedanCabinHalfWidth + 0.007f);
-                var frontPane = new Piece(name + "_front");
-                frontPane.Prism(new Vector3(0f, 0f, z), Quaternion.identity, frontWindow, 0.012f, Accent, default);
-                var rearPane = new Piece(name + "_rear");
-                rearPane.Prism(new Vector3(0f, 0f, z), Quaternion.identity, rearWindow, 0.012f, Accent, default);
-                part.Pieces.Add(frontPane);
-                part.Pieces.Add(rearPane);
-            }
+            // Orientation: front at +X, left side at +Z. A mirrored export (axis conversion) fails here, not in the game.
+            var hood = source.Get("hood").Mesh.bounds.center;
+            var doorLeft = source.Get("door_left").Mesh.bounds.center;
+            if (hood.x <= 0f || doorLeft.z <= 0f)
+                throw new InvalidOperationException(
+                    $"{source.Source}: mirrored or turned export (hood centre {hood:F3}, door_left centre {doorLeft:F3}; expected hood.x > 0, door_left.z > 0).");
             return model;
         }
 
-        // Dark wheel well on the body side behind a wheel: a half disc just proud of the panel.
-        private static void WheelArch(Piece piece, float x, float side)
+        // A Blender yard model with its import settings checked (the rules come from YardModelImportPostprocessor).
+        private static YardSourceModel LoadSource(string id, IReadOnlyList<string> slots)
         {
-            const int steps = 8;
-            const float radius = 0.41f;
-            var profile = new List<Vector2>();
-            for (var i = 0; i <= steps; i++)
-            {
-                var a = i / (float)steps * Mathf.PI;
-                profile.Add(new Vector2(x + Mathf.Cos(a) * radius, SedanWheelRadius + Mathf.Sin(a) * radius));
-            }
-            piece.Prism(new Vector3(0f, 0f, side * (SedanHalfWidth + 0.003f)), Quaternion.identity, profile, 0.006f, Rubber, default);
+            var path = $"{YardModelImportRules.SourceFolder}{id}.fbx";
+            var problems = new List<string>();
+            YardModelImportRules.Check(AssetImporter.GetAtPath(path) as ModelImporter, problems);
+            if (problems.Count > 0)
+                throw new InvalidOperationException($"YardPropsBuilder: {path} import settings are wrong (reimport it):\n- {string.Join("\n- ", problems)}");
+            return YardSourceModel.Load(path, slots);
         }
 
-        // A side profile cut into grid cells (x and y cuts) within [xMin, xMax], each cell extruded across the width.
-        // Neighbouring cells share their cut points, so the dent baker moves those vertices together.
-        private static void Sliced(Piece piece, IList<Vector2> profile, float[] xCuts, float[] yCuts, float xMin, float xMax, float depth, int submesh)
+        // Dent stage meshes from the Blender shape keys: stage k = the k-th stage piece of every body piece, placed exactly
+        // like its basis, so unchanged vertices are bit-identical and PartAssembly can swap sharedMesh.
+        private static Mesh[] ShapeKeyStageMeshes(AssemblySpec spec, AssemblyModel model, Mesh body, int[] bodyUsed)
         {
-            var xs = new List<float> { xMin };
-            foreach (var x in xCuts) if (x > xMin && x < xMax) xs.Add(x);
-            xs.Add(xMax);
-            var ys = new List<float> { -100f };
-            ys.AddRange(yCuts);
-            ys.Add(100f);
-
-            for (var i = 0; i < xs.Count - 1; i++)
-            for (var j = 0; j < ys.Count - 1; j++)
+            if (model.BodyStages.Count != spec.StageFractions.Length)
+                throw new InvalidOperationException(
+                    $"{spec.Id}: {model.BodyStages.Count} dent stages from the model, {spec.StageFractions.Length} stage fractions.");
+            var result = new Mesh[model.BodyStages.Count];
+            for (var k = 0; k < result.Length; k++)
             {
-                var cell = Clip(profile, xs[i], xs[i + 1], ys[j], ys[j + 1]);
-                if (cell.Count >= 3 && Mathf.Abs(SignedArea(cell)) > 1e-5f)
-                    piece.Prism(Vector3.zero, Quaternion.identity, cell, depth, submesh, default);
-            }
-        }
-
-        // Point on the segment a→b, <paramref name="inset"/> metres in from a.
-        private static Vector2 OnEdge(Vector2 a, Vector2 b, float inset) => a + (b - a).normalized * inset;
-
-        // A thin panel lying on the profile edge a→b (profiles go counter-clockwise, so the outside is on the right).
-        private static void Slab(Piece piece, Vector2 a, Vector2 b, float width, float thickness, float gap, int submesh)
-        {
-            var dir = (b - a).normalized;
-            var normal = new Vector2(dir.y, -dir.x);
-            var center = (a + b) * 0.5f + normal * (gap + thickness * 0.5f);
-            var rotation = Frame(new Vector3(dir.x, dir.y, 0f), new Vector3(normal.x, normal.y, 0f));
-            piece.Plank(new Vector3(center.x, center.y, 0f), rotation, new Vector3((b - a).magnitude, thickness, width), submesh, default);
-        }
-
-        // A glass pane on the cabin edge a→b, broken into <paramref name="count"/> shards that meet at a point near the middle.
-        private static void GlassPane(PartModel part, string name, Vector2 a, Vector2 b, float inset, float halfWidth, int count, System.Random random)
-        {
-            var dir = (b - a).normalized;
-            var normal = new Vector2(dir.y, -dir.x);
-            var halfLength = (b - a).magnitude * 0.5f - inset;
-            var center2 = (a + b) * 0.5f + normal * 0.012f;
-            var center = new Vector3(center2.x, center2.y, 0f);
-            var rotation = Frame(Vector3.forward, new Vector3(dir.x, dir.y, 0f)); // pane X across the car, Y along the slope
-            var shards = FanShards(halfWidth, halfLength, count, random);
-            for (var k = 0; k < shards.Count; k++)
-            {
-                var piece = new Piece($"{name}_{k}", rotation);
-                piece.Prism(center, rotation, shards[k], 0.012f, Accent, default);
-                part.Pieces.Add(piece);
-            }
-        }
-
-        // Splits a rectangle (±halfWidth, ±halfLength) into convex shards: rays from a point near the centre, about evenly spaced.
-        private static List<List<Vector2>> FanShards(float halfWidth, float halfLength, int count, System.Random random)
-        {
-            var q = new Vector2(Jitter(random, 0.15f * halfWidth), Jitter(random, 0.15f * halfLength));
-            var step = Mathf.PI * 2f / count;
-            var start = (float)random.NextDouble() * Mathf.PI * 2f;
-            var angles = new float[count + 1];
-            for (var k = 0; k < count; k++) angles[k] = start + k * step + Jitter(random, step * 0.15f);
-            angles[count] = angles[0] + Mathf.PI * 2f;
-
-            var corners = new[]
-            {
-                new Vector2(halfWidth, halfLength), new Vector2(-halfWidth, halfLength), new Vector2(-halfWidth, -halfLength), new Vector2(halfWidth, -halfLength),
-            };
-            var shards = new List<List<Vector2>>();
-            for (var k = 0; k < count; k++)
-            {
-                var a0 = angles[k];
-                var span = angles[k + 1] - a0;
-                var shard = new List<Vector2> { q, RayToRect(q, a0, halfWidth, halfLength) };
-                var inside = new List<(float Angle, Vector2 Point)>();
-                foreach (var c in corners)
+                var pieces = model.BodyStages[k];
+                if (pieces.Count != model.Body.Count)
+                    throw new InvalidOperationException($"{spec.Id}: dent stage {k + 1} has {pieces.Count} pieces, the body {model.Body.Count}.");
+                var builder = new LowPolyMesh(3);
+                for (var i = 0; i < pieces.Count; i++)
                 {
-                    var rel = Mathf.Repeat(Mathf.Atan2(c.y - q.y, c.x - q.x) - a0, Mathf.PI * 2f);
-                    if (rel > 1e-4f && rel < span - 1e-4f) inside.Add((rel, c));
+                    var basis = model.Body[i];
+                    basis.Finish(out var position, out var rotation);
+                    pieces[i].FinishLike(basis);
+                    builder.Append(pieces[i].Mesh, Matrix4x4.TRS(position, rotation, Vector3.one));
                 }
-                inside.Sort((x, y) => x.Angle.CompareTo(y.Angle));
-                foreach (var (_, point) in inside) shard.Add(point);
-                shard.Add(RayToRect(q, angles[k + 1], halfWidth, halfLength));
-                shards.Add(shard);
+                var mesh = builder.ToMesh($"{spec.Id}_body_stage{k + 1}", true, out var used);
+                if (!SameSlots(used, bodyUsed))
+                    throw new InvalidOperationException($"{spec.Id}: dent stage {k + 1} uses other materials than the body.");
+                result[k] = mesh;
             }
-            return shards;
+            CheckDentStages(spec, body, result);
+            return result;
         }
 
-        private static Vector2 RayToRect(Vector2 origin, float angle, float halfWidth, float halfLength)
+        private static bool SameSlots(int[] a, int[] b)
         {
-            var d = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-            var t = float.MaxValue;
-            if (Mathf.Abs(d.x) > 1e-6f) t = Mathf.Min(t, ((d.x > 0f ? halfWidth : -halfWidth) - origin.x) / d.x);
-            if (Mathf.Abs(d.y) > 1e-6f) t = Mathf.Min(t, ((d.y > 0f ? halfLength : -halfLength) - origin.y) / d.y);
-            return origin + d * t;
+            if (a.Length != b.Length) return false;
+            for (var i = 0; i < a.Length; i++)
+                if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        // Dent stages: same vertices and triangles as the body; vertices below DentMinHeight bit-identical; no vertex
+        // further than DentDepth + 1 mm from the body; each stage at least as deep as the one before (vertex by vertex).
+        private static void CheckDentStages(AssemblySpec spec, Mesh body, Mesh[] stages)
+        {
+            const float depthSlack = 0.001f;
+            const float orderSlack = 1e-4f;
+            var problems = new List<string>();
+            void Problem(string text)
+            {
+                if (problems.Count < 12) problems.Add(text);
+            }
+
+            var basis = body.vertices;
+            var previous = new float[basis.Length];
+            for (var k = 0; k < stages.Length; k++)
+            {
+                var stage = stages[k];
+                var moved = stage.vertices;
+                if (moved.Length != basis.Length)
+                {
+                    Problem($"{stage.name}: {moved.Length} vertices, body {basis.Length}");
+                    continue;
+                }
+                if (stage.subMeshCount != body.subMeshCount) Problem($"{stage.name}: {stage.subMeshCount} sub-meshes, body {body.subMeshCount}");
+                else
+                    for (var s = 0; s < body.subMeshCount; s++)
+                    {
+                        var a = body.GetTriangles(s);
+                        var b = stage.GetTriangles(s);
+                        var same = a.Length == b.Length;
+                        for (var t = 0; same && t < a.Length; t++) same = a[t] == b[t];
+                        if (!same) Problem($"{stage.name}: sub-mesh {s} triangles differ from the body");
+                    }
+
+                for (var i = 0; i < basis.Length; i++)
+                {
+                    var p = basis[i];
+                    var q = moved[i];
+                    var offset = (q - p).magnitude;
+                    if (p.y < spec.DentMinHeight && (p.x != q.x || p.y != q.y || p.z != q.z))
+                        Problem($"{stage.name}: vertex {i} at {p:F4} is below {spec.DentMinHeight} m but moved {offset * 1000f:F3} mm");
+                    if (offset > spec.DentDepth + depthSlack)
+                        Problem($"{stage.name}: vertex {i} at {p:F4} moved {offset:F4} m, more than {spec.DentDepth} + {depthSlack} m");
+                    if (k > 0 && offset < previous[i] - orderSlack)
+                        Problem($"{stage.name}: vertex {i} at {p:F4} moved {offset:F4} m, less than stage {k} ({previous[i]:F4} m)");
+                    previous[i] = offset;
+                }
+            }
+            if (problems.Count > 0)
+                throw new InvalidOperationException($"YardPropsBuilder: {spec.Id} dent stages are invalid:\n- {string.Join("\n- ", problems)}");
         }
 
         // ---------- Bicycle (4 x 2 x 1 cells = 2 x 1 x 0.5 m) ----------
@@ -1594,51 +1592,6 @@ namespace BlastLab.Editor
             }
         }
 
-        // ---------- Geometry helpers ----------
-
-        // Rotation whose X and Y axes are the given directions (Z = X × Y).
-        private static Quaternion Frame(Vector3 xAxis, Vector3 yAxis) => Quaternion.LookRotation(Vector3.Cross(xAxis, yAxis), yAxis);
-
-        // Convex polygon clipped to an axis-aligned box (Sutherland–Hodgman).
-        private static List<Vector2> Clip(IList<Vector2> polygon, float xMin, float xMax, float yMin, float yMax)
-        {
-            var result = new List<Vector2>(polygon);
-            result = ClipHalf(result, p => p.x - xMin);
-            result = ClipHalf(result, p => xMax - p.x);
-            result = ClipHalf(result, p => p.y - yMin);
-            result = ClipHalf(result, p => yMax - p.y);
-            return result;
-        }
-
-        private static List<Vector2> ClipHalf(List<Vector2> polygon, Func<Vector2, float> inside)
-        {
-            var result = new List<Vector2>();
-            for (var i = 0; i < polygon.Count; i++)
-            {
-                var a = polygon[i];
-                var b = polygon[(i + 1) % polygon.Count];
-                var fa = inside(a);
-                var fb = inside(b);
-                if (fa >= 0f) result.Add(a);
-                if ((fa >= 0f) != (fb >= 0f)) result.Add(a + (b - a) * (fa / (fa - fb)));
-            }
-            for (var i = result.Count - 1; i >= 0 && result.Count > 1; i--)
-                if ((result[i] - result[(i + 1) % result.Count]).sqrMagnitude < 1e-10f) result.RemoveAt(i);
-            return result;
-        }
-
-        private static float SignedArea(IList<Vector2> polygon)
-        {
-            var area = 0f;
-            for (var i = 0; i < polygon.Count; i++)
-            {
-                var a = polygon[i];
-                var b = polygon[(i + 1) % polygon.Count];
-                area += a.x * b.y - b.x * a.y;
-            }
-            return area * 0.5f;
-        }
-
         // ---------- Helpers ----------
 
         private static float Jitter(System.Random random, float amount) => ((float)random.NextDouble() * 2f - 1f) * amount;
@@ -1677,7 +1630,23 @@ namespace BlastLab.Editor
             /// <summary>Pose of the centred mesh (prefab space), valid after <see cref="Finish"/>.</summary>
             public Vector3 Position { get; private set; }
 
+            // Offset Finish took off the mesh (piece frame).
+            private Vector3 center;
+
             public Piece(string name) : this(name, Quaternion.identity) { }
+
+            /// <summary>
+            /// A piece from a Blender export part (TASK 016): its mesh in the part's frame, volume from the closed mesh.
+            /// </summary>
+            public static Piece FromMesh(YardSourcePart part)
+            {
+                var piece = new Piece(part.Name, part.Frame);
+                piece.Mesh.AppendMesh(part.Mesh, part.SubmeshToSlot, Matrix4x4.Rotate(piece.inverse));
+                piece.Volume = MeshVolume.Of(part.Mesh);
+                if (!(piece.Volume > 0f))
+                    throw new InvalidOperationException($"YardPropsBuilder: '{part.Name}' encloses no volume ({piece.Volume}); the mesh is open or inside out.");
+                return piece;
+            }
 
             public Piece(string name, Quaternion rotation)
             {
@@ -1715,13 +1684,25 @@ namespace BlastLab.Editor
             {
                 if (!finished)
                 {
-                    var center = Mesh.Bounds.center;
+                    center = Mesh.Bounds.center;
                     Mesh.Translate(-center);
                     Position = Rotation * center;
                     finished = true;
                 }
                 position = Position;
                 rotation = Rotation;
+            }
+
+            /// <summary>Moves the mesh exactly like <paramref name="basis"/> (a dent stage of it) and takes its pose.</summary>
+            public void FinishLike(Piece basis)
+            {
+                if (finished) throw new InvalidOperationException($"YardPropsBuilder: '{Name}' is already placed.");
+                if (Rotation != basis.Rotation) throw new InvalidOperationException($"YardPropsBuilder: '{Name}' has another frame than '{basis.Name}'.");
+                basis.Finish(out _, out _);
+                center = basis.center;
+                Mesh.Translate(-center);
+                Position = basis.Position;
+                finished = true;
             }
 
             private Matrix4x4 Local(Vector3 position, Quaternion rotation) =>

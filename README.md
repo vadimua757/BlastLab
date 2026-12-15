@@ -72,7 +72,7 @@ Assets/_BlastLab/
 | Wooden Shed (вкладка «Двір») | block_shed_wood | 8×6×8 | 2 Light | процедурна (Build Yard Props), ~1 940 трикутників, 70 уламків у наборі, 21–22 за руйнування (4 варіанти за стороною удару) |
 | Wooden Fence (проп) | prop_fence_wood | 6×3×1 | 1 Fragile | процедурна (Build Yard Props), ~390 трикутників, 20 уламків |
 | Mailbox (проп) | prop_mailbox | 1×3×1 | 1 Fragile | процедурна (Build Yard Props), ~160 трикутників, 2 уламки |
-| Sedan (проп, «Двір») | prop_car_sedan | 9×3×4 | 3 Medium | процедурна (Build Yard Props), узагальнений седан без марки, ~1 770 трикутників; багаточастинний: кузов (5 уламків, 2 етапи вм'ятин) + 4 колеса, 2 передні двері, капот, багажник, 4 скла (11 скалок) = 24 уламки |
+| Sedan (проп, «Двір») | prop_car_sedan | 9×3×4 | 3 Medium | модель із Blender (`Tools/Blender/prop_car_sedan.py` → `Art/Models/Yard/Source/*.fbx` + `.parts.json` → Build Yard Props), узагальнений седан без марки, ~3 000 трикутників; багаточастинний: кузов (5 уламків, 2 етапи вм'ятин) + 4 колеса, 2 передні двері, капот, багажник, 4 скла (11 скалок) = 24 уламки |
 | Bicycle (проп, «Двір») | prop_bicycle | 4×2×1 | 1 Fragile | процедурна (Build Yard Props), ~1 680 трикутників; багаточастинний: рама (3 уламки) + 2 колеса + кермо = 6 уламків |
 | Dynamite … Explosive Barrel | charge_* | див. нижче | — | процедурні; Explosive Barrel — Poly Haven `Barrel_01` (explosive) |
 

@@ -39,3 +39,9 @@ desktop.ini
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Blender sources (TASK 016: models are built from Tools/Blender scripts)
+*.blend
+*.blend1
+Tools/Blender/out/
+Tools/Blender/**/__pycache__/
