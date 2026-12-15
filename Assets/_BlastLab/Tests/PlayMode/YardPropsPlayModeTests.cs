@@ -14,7 +14,7 @@ namespace BlastLab.Tests.PlayMode
     public class YardPropsPlayModeTests
     {
         private const int DebrisPerObjectLimit = 24;
-        private const int ShedDebrisLimit = 28; // the shed has 18 pieces; limit is the catalog budget, kept loose on purpose
+        private const int ShedDebrisLimit = 24; // TASK 015.2: 21–22 pieces per side variant + chips, within the per-object limit
 
         private static readonly ObjectId Shed = new ObjectId("block_shed_wood");
         private static readonly ObjectId Fence = new ObjectId("prop_fence_wood");

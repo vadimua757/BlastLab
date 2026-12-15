@@ -93,6 +93,9 @@ namespace BlastLab.Presentation
 
         private Vector3 LocalCenter => new Vector3(0f, size.Y * cellSize * 0.5f, 0f);
 
+        /// <summary>The pre-made pieces this block breaks into (null = cell chunks). Read only.</summary>
+        public FractureSet Fracture => fracture;
+
         /// <summary>Gradual damage of a multi-part object; null for ordinary blocks.</summary>
         public PartAssembly Assembly => assembly;
 

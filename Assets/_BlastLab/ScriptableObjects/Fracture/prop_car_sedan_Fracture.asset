@@ -839,6 +839,7 @@ MonoBehaviour:
     colliderCenter: {x: 0, y: 0.000000029802322, z: 0}
     colliderSize: {x: 1.1500001, y: 0.5475971, z: 1.52}
     volume: 0.6942386
+  variants: []
 --- !u!43 &3320316743723693497
 Mesh:
   m_ObjectHideFlags: 0

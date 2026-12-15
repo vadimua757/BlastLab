@@ -18,6 +18,8 @@ namespace BlastLab.Editor
     /// It also builds the multi-part objects that are damaged gradually (TASK 014b: sedan, bicycle): a body with dent
     /// stage meshes (<see cref="DentBaker"/>) and break pieces, plus parts on their own child objects (wheels, doors,
     /// glass…) with their pool pieces, all described by an <see cref="AssemblyConfig"/>.
+    /// TASK 015.2: the shed's set holds single boards and whole wall panels, with four side variants (near wall in boards,
+    /// far walls as panels); see <see cref="DescribeShed"/>.
     /// Rerunning updates everything in place (asset GUIDs, ids and catalog order stay). Tune the constants and rerun;
     /// catalog icons are re-rendered automatically when a graphics device is available.
     /// </summary>
@@ -43,7 +45,20 @@ namespace BlastLab.Editor
             public CatalogGroup Group;
             public string MainMaterial;
             public string TrimMaterial;
-            public Func<List<Piece>> Build;
+            public Func<PropModel> Build;
+        }
+
+        /// <summary>
+        /// What a yard prop builder makes: the pieces merged into the intact model, the break pieces (often the same list)
+        /// and optional side variants over the break pieces (TASK 015.2: the shed).
+        /// </summary>
+        private sealed class PropModel
+        {
+            public List<Piece> Intact;
+            public List<Piece> Fragments;
+            public FractureSet.Variant[] Variants = Array.Empty<FractureSet.Variant>();
+
+            public static PropModel Simple(List<Piece> pieces) => new PropModel { Intact = pieces, Fragments = pieces };
         }
 
         private static readonly PropSpec[] Specs =
@@ -52,19 +67,19 @@ namespace BlastLab.Editor
             {
                 Id = "block_shed_wood", DisplayName = "Wooden Shed", Category = ObjectCategory.Block, Durability = DurabilityTier.Light,
                 Cells = new Vector3Int(8, 6, 8), Kind = MaterialKind.Wood, Group = CatalogGroup.Yard,
-                MainMaterial = "Wood_Crate", TrimMaterial = "Iron_Dark", Build = BuildShed,
+                MainMaterial = "Wood_Crate", TrimMaterial = "Iron_Dark", Build = () => BuildShed(out _),
             },
             new PropSpec
             {
                 Id = "prop_fence_wood", DisplayName = "Wooden Fence", Category = ObjectCategory.Prop, Durability = DurabilityTier.Fragile,
                 Cells = new Vector3Int(6, 3, 1), Kind = MaterialKind.Wood, Group = CatalogGroup.Auto,
-                MainMaterial = "Wood_Pine", TrimMaterial = "Iron_Dark", Build = BuildFence,
+                MainMaterial = "Wood_Pine", TrimMaterial = "Iron_Dark", Build = () => PropModel.Simple(BuildFence()),
             },
             new PropSpec
             {
                 Id = "prop_mailbox", DisplayName = "Mailbox", Category = ObjectCategory.Prop, Durability = DurabilityTier.Fragile,
                 Cells = new Vector3Int(1, 3, 1), Kind = MaterialKind.Metal, Group = CatalogGroup.Auto,
-                MainMaterial = "Wood_Barrel", TrimMaterial = "SafePaint", Build = BuildMailbox,
+                MainMaterial = "Wood_Barrel", TrimMaterial = "SafePaint", Build = () => PropModel.Simple(BuildMailbox()),
             },
         };
 
@@ -95,17 +110,23 @@ namespace BlastLab.Editor
         private static string Build(PropSpec spec)
         {
             var materials = new[] { LoadMaterial(spec.MainMaterial), LoadMaterial(spec.TrimMaterial) };
-            var pieces = spec.Build();
+            var built = spec.Build();
             var footprint = (Vector3)spec.Cells * ObjectAuthoring.CellSize;
 
-            // Pieces: centred meshes with their pose; the intact model is all of them merged.
+            // Pieces: centred meshes with their pose; the intact model is the intact pieces merged (for most props the
+            // same pieces as the break pieces).
             var intact = new LowPolyMesh(2);
-            var fragments = new List<FractureSet.Fragment>();
-            var pieceMeshes = new List<Mesh>();
-            foreach (var piece in pieces)
+            foreach (var piece in built.Intact)
             {
                 piece.Finish(out var position, out var rotation);
                 intact.Append(piece.Mesh, Matrix4x4.TRS(position, rotation, Vector3.one));
+            }
+
+            var fragments = new List<FractureSet.Fragment>();
+            var pieceMeshes = new List<Mesh>();
+            foreach (var piece in built.Fragments)
+            {
+                piece.Finish(out var position, out var rotation);
                 var mesh = piece.Mesh.ToMesh($"{spec.Id}_{piece.Name}", true, out var used);
                 var pieceMaterials = new Material[used.Length];
                 for (var i = 0; i < used.Length; i++) pieceMaterials[i] = materials[used[i]];
@@ -117,8 +138,8 @@ namespace BlastLab.Editor
                     localPosition = position,
                     localRotation = rotation,
                     localScale = Vector3.one,
-                    colliderCenter = mesh.bounds.center,
-                    colliderSize = Vector3.Max(mesh.bounds.size, Vector3.one * 0.02f),
+                    colliderCenter = piece.Collider?.center ?? mesh.bounds.center,
+                    colliderSize = Vector3.Max(piece.Collider?.size ?? mesh.bounds.size, Vector3.one * 0.02f),
                     volume = Mathf.Max(piece.Volume, 1e-4f),
                 });
             }
@@ -153,14 +174,21 @@ namespace BlastLab.Editor
             }
 
             var prefab = WritePrefab(spec, footprint, modelMesh, materials);
-            var set = WriteFractureSet(spec.Id, fragments, pieceMeshes);
+            var set = WriteFractureSet(spec.Id, fragments, pieceMeshes, built.Variants);
             UpdateConfig(config, spec.DisplayName, spec.Category, spec.Durability, spec.Cells, spec.Kind, spec.Group, prefab, set, null);
             ObjectAuthoring.EnsureInCatalog(config);
 
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) CatalogIconRenderer.Render(config);
             else Debug.LogWarning($"BlastLab: no graphics device, icon of {spec.Id} not rebuilt. Run BlastLab ▸ Rebuild Catalog Icons.");
 
-            return $"- {spec.Id}: {CatalogValidator.CountTriangles(prefab)} triangles, {fragments.Count} pieces, model {bounds.size}";
+            var variants = "";
+            if (built.Variants.Length > 0)
+            {
+                var counts = new List<string>();
+                foreach (var variant in built.Variants) counts.Add($"{variant.name} {variant.fragments.Length}");
+                variants = $" in {built.Variants.Length} side variants ({string.Join(", ", counts)})";
+            }
+            return $"- {spec.Id}: {CatalogValidator.CountTriangles(prefab)} triangles, {fragments.Count} pieces{variants}, model {bounds.size}";
         }
 
         private static Mesh SaveMesh(Mesh mesh, string path)
@@ -244,7 +272,8 @@ namespace BlastLab.Editor
             }
         }
 
-        private static FractureSet WriteFractureSet(string id, List<FractureSet.Fragment> fragments, List<Mesh> meshes)
+        private static FractureSet WriteFractureSet(string id, List<FractureSet.Fragment> fragments, List<Mesh> meshes,
+            FractureSet.Variant[] variants)
         {
             EnsureFolder("Assets/_BlastLab/ScriptableObjects", "Fracture");
             var path = $"{FractureDir}/{id}_Fracture.asset";
@@ -258,6 +287,7 @@ namespace BlastLab.Editor
             var result = fragments.ToArray();
             for (var i = 0; i < result.Length; i++) result[i].mesh = stored[i];
             set.SetFragments(result);
+            set.SetVariants(variants);
             EditorUtility.SetDirty(set);
             return set;
         }
@@ -284,8 +314,16 @@ namespace BlastLab.Editor
         // ---------- Wooden shed (8 x 6 x 8 cells = 4 x 3 x 4 m) ----------
 
         // Board walls on corner posts with rails inside, a plank door with a Z brace on the front (-Z), gable ends on
-        // ±X and a metal roof with standing seams. 18 pieces: front 4 (left, door, header, right), back 3, sides 3 + 3,
-        // roof 4 (two halves per slope), ridge cap 1.
+        // ±X and a metal roof with standing seams. The intact model is the 18 panels of TASK 014a, unchanged: front 4
+        // (left, door, header, right), back 3, sides 3 + 3, roof 4 (two halves per slope), ridge cap 1.
+        //
+        // Break pieces (TASK 015.2, owner decision 6) depend on the side that was hit. The set holds every piece once:
+        //  - per wall, its boards one by one ("near" pieces): the rails, posts, trims and header of that wall go with one
+        //    board group (front: the short header boards; back and gables: the three middle boards), and
+        //  - per wall, the whole wall as one panel ("far" piece);
+        //  - the door, the front roof slope (with the ridge cap) and the back roof slope.
+        // Four variants (facing -Z front, +Z back, -X left, +X right) take the near pieces of the facing wall and the
+        // panels of the other three, plus door and roof: every part exactly once, 21–22 pieces.
         private const float ShedWall = 1.875f;      // outer half-size of the walls
         private const float ShedWallHeight = 2.0f;
         private const float ShedBoard = 0.025f;     // board thickness
@@ -294,10 +332,245 @@ namespace BlastLab.Editor
         private const float ShedRoofReach = 1.97f;  // eaves and gable overhang (half-size)
         private const float ShedRoofSheet = 0.035f;
 
-        private static List<Piece> BuildShed()
+        private const string WallFront = "front";
+        private const string WallBack = "back";
+        private const string WallLeft = "left";
+        private const string WallRight = "right";
+        private const string ShedDoor = "door";
+        private const string RoofFront = "roof_front";
+        private const string RoofBack = "roof_back";
+
+        // Board indices (0..17 along the wall) that carry the rails and posts of the back and gable walls when they are near.
+        private static readonly int[] ShedCarrierBoards = { 8, 9, 10 };
+
+        // Variants in order: index 0 is also what a hit from straight above (no side) gets.
+        private static readonly (string Wall, Vector3 Facing)[] ShedSides =
+        {
+            (WallFront, new Vector3(0f, 0f, -1f)),
+            (WallBack, new Vector3(0f, 0f, 1f)),
+            (WallLeft, new Vector3(-1f, 0f, 0f)),
+            (WallRight, new Vector3(1f, 0f, 0f)),
+        };
+
+        /// <summary>
+        /// The shed's break layout (fragments, the parts and boards in each, variants) as BlastLab ▸ Build Yard Props would
+        /// write it, without creating or changing any asset. Deterministic: two calls give the same layout. Throws when a
+        /// variant does not cover every part exactly once or has more pieces than the break piece target.
+        /// </summary>
+        public static ShedLayout DescribeShed()
+        {
+            BuildShed(out var layout);
+            return layout;
+        }
+
+        private static PropModel BuildShed(out ShedLayout layout)
+        {
+            var sketch = SketchShed();
+            var parts = sketch.Parts;
+
+            // Fragments, each a list of parts in the order they were made.
+            var defs = new List<(string Name, string Wall, List<ShedPart> Parts)>();
+            List<ShedPart> Of(Func<ShedPart, bool> match)
+            {
+                var list = new List<ShedPart>();
+                foreach (var part in parts) if (match(part)) list.Add(part);
+                return list;
+            }
+
+            var door = defs.Count;
+            defs.Add((ShedDoor, ShedDoor, Of(p => p.Wall == ShedDoor)));
+            var roofFront = defs.Count;
+            defs.Add((RoofFront, RoofFront, Of(p => p.Wall == RoofFront)));
+            var roofBack = defs.Count;
+            defs.Add((RoofBack, RoofBack, Of(p => p.Wall == RoofBack)));
+
+            var panels = new Dictionary<string, int>();
+            var near = new Dictionary<string, List<int>>();
+            foreach (var (wall, _) in ShedSides)
+            {
+                panels[wall] = defs.Count;
+                defs.Add(($"{wall}_panel", wall, Of(p => p.Wall == wall)));
+
+                var nearPieces = new List<int>();
+                near[wall] = nearPieces;
+                var carriesWithBoards = wall != WallFront; // the front's frame rides on its header boards
+                nearPieces.Add(defs.Count);
+                defs.Add(($"{wall}_frame", wall, Of(p => p.Wall == wall &&
+                    (!p.IsBoard || carriesWithBoards && Array.IndexOf(ShedCarrierBoards, p.BoardIndex) >= 0))));
+                foreach (var board in Of(p => p.Wall == wall && p.IsBoard))
+                {
+                    if (carriesWithBoards && Array.IndexOf(ShedCarrierBoards, board.BoardIndex) >= 0) continue;
+                    nearPieces.Add(defs.Count);
+                    defs.Add((board.Name, wall, new List<ShedPart> { board }));
+                }
+            }
+
+            var variants = new FractureSet.Variant[ShedSides.Length];
+            for (var v = 0; v < ShedSides.Length; v++)
+            {
+                var (wall, facing) = ShedSides[v];
+                var indices = new List<int>(near[wall]);
+                foreach (var (other, _) in ShedSides)
+                    if (other != wall) indices.Add(panels[other]);
+                indices.Add(door);
+                indices.Add(roofFront);
+                indices.Add(roofBack);
+                variants[v] = new FractureSet.Variant { name = wall, facing = facing, fragments = indices.ToArray() };
+            }
+
+            // Pieces: the parts replayed into one piece each (roof slopes keep the slope's frame).
+            var fragmentPieces = new List<Piece>(defs.Count);
+            var described = new ShedLayout.Fragment[defs.Count];
+            for (var f = 0; f < defs.Count; f++)
+            {
+                var def = defs[f];
+                var piece = new Piece(def.Name, def.Parts[0].Frame);
+                var names = new List<string>();
+                var boards = new List<string>();
+                foreach (var part in def.Parts)
+                {
+                    foreach (var op in part.Ops) op(piece);
+                    names.Add(part.Name);
+                    if (part.IsBoard) boards.Add(part.Name);
+                }
+                var centre = piece.Mesh.Bounds.center; // piece frame, before Finish moves the mesh onto its centre
+                piece.Finish(out var position, out var frame);
+                var collider = ShedCollider(def.Name, def.Wall, def.Parts);
+                if (collider.HasValue)
+                {
+                    var box = collider.Value;
+                    box.center -= centre;
+                    piece.Collider = box;
+                }
+                var colliderBox = piece.Collider ?? new Bounds(Vector3.zero, piece.Mesh.Bounds.size);
+                fragmentPieces.Add(piece);
+                described[f] = new ShedLayout.Fragment(def.Name, def.Wall, names.ToArray(), boards.ToArray(), piece.Volume,
+                    piece.Mesh.Bounds.size, position, piece.Mesh.TriangleCount, frame, colliderBox.center, colliderBox.size);
+            }
+
+            var allParts = new string[parts.Count];
+            var allBoards = new List<string>();
+            for (var i = 0; i < parts.Count; i++)
+            {
+                allParts[i] = parts[i].Name;
+                if (parts[i].IsBoard) allBoards.Add(parts[i].Name);
+            }
+            var intactTriangles = 0;
+            foreach (var panel in sketch.Panels) intactTriangles += panel.Mesh.TriangleCount;
+
+            var target = YardBudgets.BreakPieceTarget(YardBudgets.LoadDestructionSettings());
+            var describedVariants = new ShedLayout.Variant[variants.Length];
+            for (var v = 0; v < variants.Length; v++)
+                describedVariants[v] = new ShedLayout.Variant(variants[v].name, variants[v].facing, (int[])variants[v].fragments.Clone());
+            layout = new ShedLayout(allParts, allBoards.ToArray(), described, describedVariants, door, intactTriangles, target);
+            CheckShedLayout(layout);
+
+            return new PropModel { Intact = sketch.Panels, Fragments = fragmentPieces, Variants = variants };
+        }
+
+        // Box collider of a shed piece, in the piece's own (not yet centred) frame; null = the mesh bounds.
+        // The debris pool has one box per piece, so a piece whose members surround other pieces must not get its full
+        // bounds, or the near-wall boards spawn inside it and are pushed out (and later rest on invisible planes):
+        //  - a near wall's frame: only its rails and posts, cut to the rails' length and to the inner face of the boards;
+        //  - a whole gable panel: its boards and rails, without the corner posts (they overlap the front and back boards);
+        //  - the door sits in the front wall's board layer, inside the whole front panel's outline: the door's box is its
+        //    outer layer (ledges, brace, straps) and the front panel's box stops at the outer face of the boards.
+        // Members outside the box (the frame's few boards, trims, header; the gable posts; the door boards; the front
+        // trims and lintel) may dip up to ~2.5 cm into the ground.
+        private static Bounds? ShedCollider(string name, string wall, List<ShedPart> parts)
+        {
+            var isFrame = name == $"{wall}_frame";
+            var isGablePanel = name == $"{wall}_panel" && (wall == WallLeft || wall == WallRight);
+            var isDoor = name == ShedDoor;
+            var isFrontPanel = name == $"{WallFront}_panel";
+            if (!isFrame && !isGablePanel && !isDoor && !isFrontPanel) return null;
+
+            Bounds? Of(Func<ShedPart, bool> match)
+            {
+                var probe = new Piece("collider");
+                var any = false;
+                foreach (var part in parts)
+                {
+                    if (!match(part)) continue;
+                    foreach (var op in part.Ops) op(probe);
+                    any = true;
+                }
+                return any ? probe.Mesh.Bounds : (Bounds?)null;
+            }
+
+            bool IsRail(ShedPart p) => p.Name.Contains("_rails_");
+            bool IsPost(ShedPart p) => p.Name.Contains("_post_");
+            if (isGablePanel) return Of(p => !IsPost(p));
+            if (isDoor || isFrontPanel)
+            {
+                var all = Of(p => true);
+                if (!all.HasValue) return null;
+                var lo = all.Value.min;
+                var hi = all.Value.max;
+                if (isDoor) hi.z = Mathf.Min(hi.z, -ShedWall); // outside the boards' outer face
+                else lo.z = Mathf.Max(lo.z, -ShedWall);        // boards and rails, not the trims and lintel outside
+                var cut = new Bounds();
+                cut.SetMinMax(lo, hi);
+                return cut;
+            }
+
+            var rails = Of(IsRail);
+            var frame = Of(p => IsRail(p) || IsPost(p));
+            if (!rails.HasValue || !frame.HasValue) return null;
+            var min = frame.Value.min;
+            var max = frame.Value.max;
+            var gable = wall == WallLeft || wall == WallRight;
+            var along = gable ? 2 : 0;  // the wall runs along Z (gables) or X (front, back)
+            var normal = gable ? 0 : 2;
+            min[along] = Mathf.Max(min[along], rails.Value.min[along]);
+            max[along] = Mathf.Min(max[along], rails.Value.max[along]);
+            var inner = ShedWall - ShedBoard; // inner face of the boards
+            min[normal] = Mathf.Max(min[normal], -inner);
+            max[normal] = Mathf.Min(max[normal], inner);
+            var box = new Bounds();
+            box.SetMinMax(min, max);
+            return box;
+        }
+
+        // Every variant covers every part exactly once (so all variants have the same volume), stays within the piece
+        // target (limit minus chip reserve), keeps the door whole and has its near wall as at least 14 single boards.
+        private static void CheckShedLayout(ShedLayout layout)
+        {
+            var problems = new List<string>();
+            foreach (var variant in layout.Variants)
+            {
+                if (variant.Fragments.Length > layout.PieceTarget)
+                    problems.Add($"variant {variant.Name}: {variant.Fragments.Length} pieces, target {layout.PieceTarget}");
+                if (Array.IndexOf(variant.Fragments, layout.DoorFragment) < 0)
+                    problems.Add($"variant {variant.Name}: no door piece");
+
+                var seen = new Dictionary<string, int>();
+                var singles = 0;
+                foreach (var index in variant.Fragments)
+                {
+                    var fragment = layout.Fragments[index];
+                    if (fragment.Parts.Length == 1 && fragment.Boards.Length == 1 && fragment.Wall == variant.Name) singles++;
+                    foreach (var part in fragment.Parts) seen[part] = seen.TryGetValue(part, out var n) ? n + 1 : 1;
+                }
+                foreach (var part in layout.Parts)
+                {
+                    seen.TryGetValue(part, out var n);
+                    if (n != 1) problems.Add($"variant {variant.Name}: part {part} used {n} times");
+                }
+                if (seen.Count != layout.Parts.Length) problems.Add($"variant {variant.Name}: unknown parts");
+                if (singles < 14) problems.Add($"variant {variant.Name}: only {singles} single boards on the near wall");
+            }
+            if (layout.Fragments[layout.DoorFragment].Parts.Length != 1) problems.Add("the door is not one part");
+            if (problems.Count > 0)
+                throw new InvalidOperationException($"YardPropsBuilder: shed layout is invalid:\n- {string.Join("\n- ", problems)}");
+        }
+
+        // The shed exactly as in TASK 014a (same primitives, same order, same random numbers), recorded twice: into the
+        // 18 intact panels and as parts (one board, one rail set, one post…) tagged with their wall.
+        private static ShedSketch SketchShed()
         {
             var random = new System.Random(20261212);
-            var pieces = new List<Piece>();
+            var s = new ShedSketch();
             var boardWidth = ShedPitch - 0.01f;
             var inner = ShedWall - ShedBoard;
             var railInset = inner - 0.02f;
@@ -306,52 +579,62 @@ namespace BlastLab.Editor
             // Front wall (z = -ShedWall): boards 0..6 | door over boards 7..10 | 11..17.
             var frontZ = -ShedWall + ShedBoard * 0.5f;
             const float doorTop = 1.85f;
-            Piece FrontPanel(string name, int from, int to, float trimX)
+            void FrontPanel(string name, string side, int from, int to, float trimX)
             {
-                var piece = new Piece(name);
-                for (var i = from; i <= to; i++) WallBoard(piece, BoardX(i), frontZ, boardWidth, random);
+                s.Panel(name);
+                for (var i = from; i <= to; i++)
+                {
+                    s.Board(WallFront, i);
+                    WallBoard(s, BoardX(i), frontZ, boardWidth, random);
+                }
                 var x0 = BoardX(from) - ShedPitch * 0.5f;
                 var x1 = BoardX(to) + ShedPitch * 0.5f;
-                Rails(piece, new Vector3((x0 + x1) * 0.5f, 0f, -railInset), new Vector3(x1 - x0, 0f, 0f), random);
-                piece.Plank(new Vector3(trimX, doorTop * 0.5f + 0.02f, -ShedWall - 0.0125f), Quaternion.identity, new Vector3(0.08f, doorTop + 0.04f, 0.025f), Main, Uv(random));
-                return piece;
+                s.Part($"{WallFront}_rails_{side}", WallFront);
+                Rails(s, new Vector3((x0 + x1) * 0.5f, 0f, -railInset), new Vector3(x1 - x0, 0f, 0f), random);
+                s.Part($"{WallFront}_trim_{side}", WallFront);
+                s.Plank(new Vector3(trimX, doorTop * 0.5f + 0.02f, -ShedWall - 0.0125f), Quaternion.identity, new Vector3(0.08f, doorTop + 0.04f, 0.025f), Main, Uv(random));
             }
-            pieces.Add(FrontPanel("front_left", 0, 6, -0.44f));
-            pieces.Add(FrontPanel("front_right", 11, 17, 0.44f));
+            FrontPanel("front_left", "left", 0, 6, -0.44f);
+            FrontPanel("front_right", "right", 11, 17, 0.44f);
 
-            var header = new Piece("front_header");
+            // Header: four short boards over the door, the lintel outside and the top rail inside (one part).
+            s.Panel("front_header");
+            s.Part($"{WallFront}_header", WallFront);
             for (var i = 7; i <= 10; i++)
-                header.Plank(new Vector3(BoardX(i), (doorTop + ShedWallHeight) * 0.5f, frontZ), Quaternion.identity,
+                s.Plank(new Vector3(BoardX(i), (doorTop + ShedWallHeight) * 0.5f, frontZ), Quaternion.identity,
                     new Vector3(boardWidth, ShedWallHeight - doorTop, ShedBoard), Main, Uv(random));
-            header.Plank(new Vector3(0f, doorTop + 0.04f, -ShedWall - 0.0125f), Quaternion.identity, new Vector3(0.96f, 0.08f, 0.025f), Main, Uv(random));
-            header.Plank(new Vector3(0f, ShedWallHeight - 0.05f, -railInset), Quaternion.identity, new Vector3(0.8f, 0.09f, 0.04f), Main, Uv(random));
-            pieces.Add(header);
+            s.Plank(new Vector3(0f, doorTop + 0.04f, -ShedWall - 0.0125f), Quaternion.identity, new Vector3(0.96f, 0.08f, 0.025f), Main, Uv(random));
+            s.Plank(new Vector3(0f, ShedWallHeight - 0.05f, -railInset), Quaternion.identity, new Vector3(0.8f, 0.09f, 0.04f), Main, Uv(random));
 
-            var door = new Piece("door");
+            s.Panel(ShedDoor);
+            s.Part(ShedDoor, ShedDoor);
             var doorZ = -ShedWall + ShedBoard * 0.5f;
             for (var i = 0; i < 4; i++)
-                door.Plank(new Vector3(-0.3f + i * 0.2f, doorTop * 0.5f + 0.01f, doorZ), Quaternion.identity, new Vector3(0.195f, doorTop - 0.03f, ShedBoard), Main, Uv(random));
+                s.Plank(new Vector3(-0.3f + i * 0.2f, doorTop * 0.5f + 0.01f, doorZ), Quaternion.identity, new Vector3(0.195f, doorTop - 0.03f, ShedBoard), Main, Uv(random));
             var ledgeZ = -ShedWall - 0.0125f;
-            door.Plank(new Vector3(0f, 0.3f, ledgeZ), Quaternion.identity, new Vector3(0.74f, 0.11f, 0.025f), Main, Uv(random));
-            door.Plank(new Vector3(0f, 1.55f, ledgeZ), Quaternion.identity, new Vector3(0.74f, 0.11f, 0.025f), Main, Uv(random));
+            s.Plank(new Vector3(0f, 0.3f, ledgeZ), Quaternion.identity, new Vector3(0.74f, 0.11f, 0.025f), Main, Uv(random));
+            s.Plank(new Vector3(0f, 1.55f, ledgeZ), Quaternion.identity, new Vector3(0.74f, 0.11f, 0.025f), Main, Uv(random));
             var braceFrom = new Vector3(-0.3f, 0.36f, ledgeZ);
             var braceTo = new Vector3(0.3f, 1.49f, ledgeZ);
             var brace = braceTo - braceFrom;
-            door.Plank((braceFrom + braceTo) * 0.5f, Quaternion.FromToRotation(Vector3.up, brace.normalized), new Vector3(0.1f, brace.magnitude, 0.025f), Main, Uv(random));
+            s.Plank((braceFrom + braceTo) * 0.5f, Quaternion.FromToRotation(Vector3.up, brace.normalized), new Vector3(0.1f, brace.magnitude, 0.025f), Main, Uv(random));
             foreach (var y in new[] { 0.3f, 1.55f })
-                door.Plank(new Vector3(-0.26f, y, ledgeZ - 0.018f), Quaternion.identity, new Vector3(0.3f, 0.035f, 0.008f), Trim, default); // hinge straps
-            door.Plank(new Vector3(0.3f, 0.95f, ledgeZ - 0.02f), Quaternion.identity, new Vector3(0.03f, 0.14f, 0.02f), Trim, default); // handle
-            pieces.Add(door);
+                s.Plank(new Vector3(-0.26f, y, ledgeZ - 0.018f), Quaternion.identity, new Vector3(0.3f, 0.035f, 0.008f), Trim, default); // hinge straps
+            s.Plank(new Vector3(0.3f, 0.95f, ledgeZ - 0.02f), Quaternion.identity, new Vector3(0.03f, 0.14f, 0.02f), Trim, default); // handle
 
             // Back wall (z = +ShedWall): three panels of six boards.
             var backZ = ShedWall - ShedBoard * 0.5f;
             for (var p = 0; p < 3; p++)
             {
-                var piece = new Piece($"back_{p}");
-                for (var i = p * 6; i < p * 6 + 6; i++) WallBoard(piece, BoardX(i), backZ, boardWidth, random);
+                s.Panel($"back_{p}");
+                for (var i = p * 6; i < p * 6 + 6; i++)
+                {
+                    s.Board(WallBack, i);
+                    WallBoard(s, BoardX(i), backZ, boardWidth, random);
+                }
                 var x0 = BoardX(p * 6) - ShedPitch * 0.5f;
-                Rails(piece, new Vector3(x0 + 0.6f, 0f, railInset), new Vector3(1.2f, 0f, 0f), random);
-                pieces.Add(piece);
+                s.Part($"{WallBack}_rails_{p}", WallBack);
+                Rails(s, new Vector3(x0 + 0.6f, 0f, railInset), new Vector3(1.2f, 0f, 0f), random);
             }
 
             // Gable ends (x = ±ShedWall): boards run up to the roof line; the end panels carry the corner posts.
@@ -360,32 +643,35 @@ namespace BlastLab.Editor
             foreach (var side in new[] { -1f, 1f })
             for (var p = 0; p < 3; p++)
             {
-                var piece = new Piece($"{(side < 0 ? "left" : "right")}_{p}");
+                var wall = side < 0 ? WallLeft : WallRight;
+                s.Panel($"{wall}_{p}");
                 var x = side * (ShedWall - ShedBoard * 0.5f);
                 var pose = Quaternion.Euler(0f, -90f, 0f); // profile X -> world Z, extrusion -> world X
                 for (var j = p * 6; j < p * 6 + 6; j++)
                 {
+                    s.Board(wall, j);
                     var z0 = -1.8f + ShedPitch * j;
                     var z1 = z0 + boardWidth;
                     var bottom = Mathf.Abs(Jitter(random, 0.01f));
-                    piece.Prism(new Vector3(x, 0f, 0f), pose, new[]
+                    s.Prism(new Vector3(x, 0f, 0f), pose, new[]
                     {
                         new Vector2(z0, bottom), new Vector2(z1, bottom), new Vector2(z1, Top(z1)), new Vector2(z0, Top(z0)),
                     }, ShedBoard, Main, Uv(random));
                 }
                 var z0Panel = -1.8f + ShedPitch * p * 6;
-                Rails(piece, new Vector3(side * railInset, 0f, z0Panel + 0.6f), new Vector3(0f, 0f, 1.2f), random);
+                s.Part($"{wall}_rails_{p}", wall);
+                Rails(s, new Vector3(side * railInset, 0f, z0Panel + 0.6f), new Vector3(0f, 0f, 1.2f), random);
                 if (p != 1)
                 {
                     var corner = p == 0 ? -1f : 1f;
                     var postCenter = ShedWall - 0.05f;
-                    piece.BevelledBox(new Vector3(side * postCenter, ShedWallHeight * 0.5f, corner * postCenter), Quaternion.identity,
+                    s.Part($"{wall}_post_{(p == 0 ? 0 : 1)}", wall);
+                    s.BevelledBox(new Vector3(side * postCenter, ShedWallHeight * 0.5f, corner * postCenter), Quaternion.identity,
                         new Vector3(0.1f, ShedWallHeight, 0.1f), 0.012f, Main, Uv(random));
                 }
-                pieces.Add(piece);
             }
 
-            // Roof: two slopes from the ridge (along X) down to the eaves, each split at x = 0.
+            // Roof: two slopes from the ridge (along X) down to the eaves, each split at x = 0 in the intact model.
             var theta = Mathf.Atan2(ShedRoofRise, ShedWall);
             var slopeLength = ShedRoofReach / Mathf.Cos(theta);
             var ridgeY = underside + ShedRoofRise;
@@ -395,49 +681,123 @@ namespace BlastLab.Editor
                 var down = new Vector3(0f, -Mathf.Sin(theta), zSide * Mathf.Cos(theta));
                 var normal = new Vector3(0f, Mathf.Cos(theta), zSide * Mathf.Sin(theta));
                 var rotation = Quaternion.LookRotation(down, normal);
-                var piece = new Piece($"roof_{(zSide < 0 ? "front" : "back")}_{(xSide < 0 ? "left" : "right")}", rotation);
+                var name = $"roof_{(zSide < 0 ? "front" : "back")}_{(xSide < 0 ? "left" : "right")}";
+                s.Panel(name, rotation);
+                s.Part(name, zSide < 0 ? RoofFront : RoofBack, rotation);
                 var halfLength = ShedRoofReach - 0.003f;
                 var start = new Vector3(xSide * ShedRoofReach * 0.5f, ridgeY, 0f);
                 var sheetCenter = start + down * (slopeLength * 0.5f) + normal * (ShedRoofSheet * 0.5f);
-                piece.Plank(sheetCenter, rotation, new Vector3(halfLength, ShedRoofSheet, slopeLength), Trim, default);
+                s.Plank(sheetCenter, rotation, new Vector3(halfLength, ShedRoofSheet, slopeLength), Trim, default);
                 for (var r = 0; r < 5; r++)
                 {
                     var x = xSide * (0.2f + r * 0.4f);
                     var seam = new Vector3(x, sheetCenter.y, sheetCenter.z) + normal * (ShedRoofSheet * 0.5f + 0.0125f);
-                    piece.Plank(seam, rotation, new Vector3(0.03f, 0.025f, slopeLength - 0.02f), Trim, default);
+                    s.Plank(seam, rotation, new Vector3(0.03f, 0.025f, slopeLength - 0.02f), Trim, default);
                 }
                 var barge = new Vector3(xSide * (ShedRoofReach - 0.0125f), sheetCenter.y, sheetCenter.z) - normal * 0.045f;
-                piece.Plank(barge, rotation, new Vector3(0.025f, 0.12f, slopeLength), Main, Uv(random));
+                s.Plank(barge, rotation, new Vector3(0.025f, 0.12f, slopeLength), Main, Uv(random));
                 var eave = start + down * (slopeLength - 0.0125f) - normal * 0.045f;
-                piece.Plank(eave, rotation, new Vector3(halfLength - 0.03f, 0.12f, 0.025f), Main, Uv(random));
-                pieces.Add(piece);
+                s.Plank(eave, rotation, new Vector3(halfLength - 0.03f, 0.12f, 0.025f), Main, Uv(random));
             }
 
-            var ridge = new Piece("ridge_cap");
+            // The ridge cap rides on the front slope when the roof breaks.
+            s.Panel("ridge_cap");
+            s.Part("ridge_cap", RoofFront);
             var ridgeTop = ridgeY + ShedRoofSheet / Mathf.Cos(theta);
-            ridge.Prism(new Vector3(0f, ridgeTop + 0.03f, 0f), Quaternion.Euler(0f, -90f, 0f), new[]
+            s.Prism(new Vector3(0f, ridgeTop + 0.03f, 0f), Quaternion.Euler(0f, -90f, 0f), new[]
             {
                 new Vector2(-0.14f, -0.03f), new Vector2(0.14f, -0.03f), new Vector2(0.14f, -0.005f), new Vector2(0f, 0.045f), new Vector2(-0.14f, -0.005f),
             }, ShedRoofReach * 2f - 0.02f, Trim, default);
-            pieces.Add(ridge);
-            return pieces;
+            return s;
         }
 
         // A vertical wall board standing on the ground; tops differ by up to 1.5 cm.
-        private static void WallBoard(Piece piece, float x, float z, float width, System.Random random)
+        private static void WallBoard(ShedSketch sketch, float x, float z, float width, System.Random random)
         {
             var height = ShedWallHeight - Mathf.Abs(Jitter(random, 0.015f));
-            piece.Plank(new Vector3(x, height * 0.5f, z), Quaternion.identity, new Vector3(width, height, ShedBoard), Main, Uv(random));
+            sketch.Plank(new Vector3(x, height * 0.5f, z), Quaternion.identity, new Vector3(width, height, ShedBoard), Main, Uv(random));
         }
 
         // Three horizontal rails behind a wall panel (bottom, middle, top plate).
-        private static void Rails(Piece piece, Vector3 center, Vector3 span, System.Random random)
+        private static void Rails(ShedSketch sketch, Vector3 center, Vector3 span, System.Random random)
         {
             var alongX = Mathf.Abs(span.x) > Mathf.Abs(span.z);
             var length = alongX ? span.x : span.z;
             var size = alongX ? new Vector3(length, 0.09f, 0.04f) : new Vector3(0.04f, 0.09f, length);
             foreach (var y in new[] { 0.25f, 1.05f, ShedWallHeight - 0.05f })
-                piece.Plank(new Vector3(center.x, y, center.z), Quaternion.identity, size, Main, Uv(random));
+                sketch.Plank(new Vector3(center.x, y, center.z), Quaternion.identity, size, Main, Uv(random));
+        }
+
+        /// <summary>One shed part (a board, a rail set, a post, the door…): its wall and its primitives, replayable into any piece.</summary>
+        private sealed class ShedPart
+        {
+            public readonly string Name;
+            public readonly string Wall;
+            public readonly int BoardIndex; // 0..17 along the wall for a board, -1 otherwise
+            public readonly Quaternion Frame; // rotation of a piece made of this part (roof slopes)
+            public readonly List<Action<Piece>> Ops = new List<Action<Piece>>();
+
+            public ShedPart(string name, string wall, int boardIndex, Quaternion frame)
+            {
+                Name = name;
+                Wall = wall;
+                BoardIndex = boardIndex;
+                Frame = frame;
+            }
+
+            public bool IsBoard => BoardIndex >= 0;
+        }
+
+        /// <summary>Records every primitive into the current intact panel and the current part at the same time.</summary>
+        private sealed class ShedSketch
+        {
+            public readonly List<Piece> Panels = new List<Piece>();
+            public readonly List<ShedPart> Parts = new List<ShedPart>();
+            private Piece panel;
+            private ShedPart part;
+
+            public void Panel(string name) => Panel(name, Quaternion.identity);
+
+            public void Panel(string name, Quaternion rotation)
+            {
+                panel = new Piece(name, rotation);
+                Panels.Add(panel);
+                part = null;
+            }
+
+            public void Part(string name, string wall) => Part(name, wall, Quaternion.identity);
+
+            public void Part(string name, string wall, Quaternion frame)
+            {
+                part = new ShedPart(name, wall, -1, frame);
+                Parts.Add(part);
+            }
+
+            public void Board(string wall, int index)
+            {
+                part = new ShedPart($"{wall}_b{index:00}", wall, index, Quaternion.identity);
+                Parts.Add(part);
+            }
+
+            public void Plank(Vector3 position, Quaternion rotation, Vector3 size, int submesh, Vector2 uv)
+            {
+                panel.Plank(position, rotation, size, submesh, uv);
+                part.Ops.Add(piece => piece.Plank(position, rotation, size, submesh, uv));
+            }
+
+            public void BevelledBox(Vector3 position, Quaternion rotation, Vector3 size, float bevel, int submesh, Vector2 uv)
+            {
+                panel.BevelledBox(position, rotation, size, bevel, submesh, uv);
+                part.Ops.Add(piece => piece.BevelledBox(position, rotation, size, bevel, submesh, uv));
+            }
+
+            public void Prism(Vector3 position, Quaternion rotation, IList<Vector2> profile, float depth, int submesh, Vector2 uv)
+            {
+                var copy = new Vector2[profile.Count];
+                profile.CopyTo(copy, 0);
+                panel.Prism(position, rotation, copy, depth, submesh, uv);
+                part.Ops.Add(piece => piece.Prism(position, rotation, copy, depth, submesh, uv));
+            }
         }
 
         // ---------- Wooden fence (6 x 3 x 1 cells = 3 x 1.5 x 0.5 m) ----------
@@ -1308,6 +1668,9 @@ namespace BlastLab.Editor
             public readonly Quaternion Rotation;
             public readonly LowPolyMesh Mesh = new LowPolyMesh(3);
             public float Volume;
+
+            /// <summary>Box collider in the centred piece frame when it is not the mesh bounds (null = mesh bounds).</summary>
+            public Bounds? Collider;
             private readonly Quaternion inverse;
             private bool finished;
 
